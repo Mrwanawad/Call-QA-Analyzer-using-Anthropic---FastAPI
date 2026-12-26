@@ -1,5 +1,7 @@
 # Call QA Analyzer
 
+**Live demo: https://clinic-call-qa.vercel.app** Pick a sample call or paste your own, and see the verdict with its evidence highlighted on the transcript. API docs are at [/docs](https://clinic-call-qa.vercel.app/docs).
+
 A FastAPI service that reviews clinic phone-call transcripts. It returns compliance flags with word-for-word evidence, agent scores, and an escalation decision, using Anthropic or OpenAI.
 
 ## Quick start
@@ -68,6 +70,17 @@ docker compose up --build
 ```
 
 The API and UI are on http://localhost:8000, with Postgres beside them. Stored results are at `GET /analyses`. Compose sets `ADMIN_TOKEN=local-admin`.
+
+## Deploying the demo on Vercel
+
+The live demo runs on Vercel's free plan as one Python function (`app/main.py`, configured in `vercel.json`). It has no database, so results are not stored there; Docker Compose gives you the Postgres version. Configuration lives in Vercel environment variables (see the table below and `.env.example`):
+
+```bash
+vercel deploy --prod
+vercel env add ANTHROPIC_API_KEY production   # paste the key when prompted
+```
+
+On serverless, the in-memory usage limits count per function instance, so treat them as best effort. To cap spend for certain, also set a monthly limit on the provider's billing page.
 
 ## Public demo settings
 

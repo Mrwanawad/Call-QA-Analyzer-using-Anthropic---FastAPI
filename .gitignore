@@ -25,3 +25,5 @@ Thumbs.db
 eval/runs/
 .ruff_cache/
 .pytest_cache/
+
+.vercel

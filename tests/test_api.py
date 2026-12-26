@@ -87,6 +87,16 @@ def test_batch_size_is_limited(client):
     assert client.post("/batch-analyze", json=payload).status_code == 422
 
 
+def test_missing_key_is_a_clear_configuration_error(client, monkeypatch):
+    analyzer.get_provider.cache_clear()
+    monkeypatch.setattr(settings, "llm_provider", "anthropic")
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    response = client.post("/analyze-call", json=call_payload())
+    analyzer.get_provider.cache_clear()
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "llm_misconfigured"
+
+
 def test_provider_client_is_built_once():
     analyzer.get_provider.cache_clear()
     assert analyzer.get_provider() is analyzer.get_provider()

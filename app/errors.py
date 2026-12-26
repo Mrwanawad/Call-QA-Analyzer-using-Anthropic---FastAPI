@@ -8,7 +8,7 @@ import anthropic
 import openai
 from pydantic import ValidationError
 
-from app.llm.base import LLMOutputError
+from app.llm.base import LLMNotConfigured, LLMOutputError
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,7 @@ _TRANSIENT = (
     openai.InternalServerError,
 )
 _MISCONFIGURED = (
+    LLMNotConfigured,
     anthropic.AuthenticationError,
     anthropic.PermissionDeniedError,
     anthropic.NotFoundError,

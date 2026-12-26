@@ -20,3 +20,8 @@ venv/
 # OS
 .DS_Store
 Thumbs.db
+
+# Eval run outputs (raw model replies); the summarised results are committed
+eval/runs/
+.ruff_cache/
+.pytest_cache/

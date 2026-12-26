@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Evaluation script — runs sample transcripts against the API and validates results.
+"""Smoke check: send the three original sample calls to a running server and compare verdicts.
+
+For the real evaluation (human grades, missed escalations, consistency) see eval/.
 
 Usage:
     1. Start the server:  uvicorn app.main:app --port 8000
@@ -14,15 +16,15 @@ The script:
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
-from colorama import Fore
 
 import httpx
 
 from app.models import CallAnalysisResponse
 
-BASE_URL = "http://localhost:8000"
+BASE_URL = os.environ.get("QA_BASE_URL", "http://localhost:8000")
 SAMPLES_DIR = Path(__file__).parent / "sample_transcripts"
 
 
@@ -41,7 +43,7 @@ EXPECTATIONS = {
         "description": "HIPAA violations & rudeness — should escalate",
     },
     "CALL-003": {
-        "file": "edge_case_short_call.json",
+        "file": "edge_cases/edge_case_short_call.json",
         "expected_assessment": "pass",
         "should_escalate": False,
         "description": "Very short wrong-number call — should pass",
@@ -62,7 +64,7 @@ async def run_evaluation() -> None:
             print(f"Server health: {health.json()}\n")
         except httpx.ConnectError:
             print("ERROR: Cannot connect to server. Start it with:")
-            print("  uvicorn app.main:app --port 8000")
+            print("  uvicorn app.main:app --port 8000   (or set QA_BASE_URL)")
             sys.exit(1)
 
         for call_id, spec in EXPECTATIONS.items():
@@ -72,7 +74,7 @@ async def run_evaluation() -> None:
 
             # Load sample
             sample_path = SAMPLES_DIR / spec["file"]
-            with open(sample_path) as f:
+            with open(sample_path, encoding="utf-8") as f:
                 payload = json.load(f)
 
             # Send to API
@@ -90,7 +92,7 @@ async def run_evaluation() -> None:
             # Validate schema
             try:
                 analysis = CallAnalysisResponse.model_validate(data)
-                print(f"  Schema validation: PASS")
+                print("  Schema validation: PASS")
             except Exception as exc:
                 print(f"  Schema validation: FAIL — {exc}")
                 failed += 1
@@ -131,21 +133,17 @@ async def run_evaluation() -> None:
             else:
                 failed += 1
                 if not assessment_ok:
-                    errors.append(
-                        f"{call_id}: Expected assessment '{expected_assessment}', "
-                        f"got '{actual_assessment}'"
-                    )
+                    errors.append(f"{call_id}: Expected assessment '{expected_assessment}', got '{actual_assessment}'")
                 if not escalation_ok:
                     errors.append(
-                        f"{call_id}: Expected escalation={spec['should_escalate']}, "
-                        f"got {analysis.escalation_required}"
+                        f"{call_id}: Expected escalation={spec['should_escalate']}, got {analysis.escalation_required}"
                     )
 
             print()
 
     # Summary
-    print( Fore.CYAN + ("=" * 60))
-    print( Fore.GREEN + f"RESULTS: {passed} passed, {failed} failed out of {passed + failed} tests")
+    print("=" * 60)
+    print(f"RESULTS: {passed} passed, {failed} failed out of {passed + failed} tests")
     if errors:
         print("\nFailures:")
         for e in errors:

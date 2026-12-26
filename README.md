@@ -67,7 +67,7 @@ cp .env.example .env      # add a key, or LLM_PROVIDER=fake
 docker compose up --build
 ```
 
-The API and UI are on http://localhost:8000, with Postgres beside them. Stored results are at `GET /analyses`.
+The API and UI are on http://localhost:8000, with Postgres beside them. Stored results are at `GET /analyses`. Compose sets `ADMIN_TOKEN=local-admin`.
 
 ## Public demo settings
 
@@ -76,6 +76,9 @@ The API and UI are on http://localhost:8000, with Postgres beside them. Stored r
 | `RATE_LIMIT_PER_IP_PER_HOUR` | 10 | Analyses per visitor per hour, 429 after that |
 | `DAILY_CALL_BUDGET` | 200 | Analyses per UTC day across everyone, caps spend at roughly $12 a day |
 | `MAX_TRANSCRIPT_CHARS` | 50000 | Longest transcript accepted |
+| `ADMIN_TOKEN` | a long random string | Required as `Authorization: Bearer ...` to read stored results (`GET /analyses`). If unset, those endpoints are off. |
+
+The per-IP cap is best effort, because the client address comes from the host's proxy headers. The daily budget is the hard spending cap.
 
 ## Why there is no queue
 

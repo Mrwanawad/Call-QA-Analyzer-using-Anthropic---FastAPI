@@ -1,9 +1,9 @@
-"""Score an eval run against the human grades in eval/grades.csv and write eval/RESULTS.md.
+"""Score an eval run against the reference grades in eval/grades.csv and write eval/RESULTS.md.
 
     python -m eval.report eval/runs/<file>.jsonl
 
 Order of the report follows what costs most when wrong:
-1. missed escalations  2. false alarms  3. agreement with the human grades
+1. missed escalations  2. false alarms  3. agreement with the reference grades
 4. consistency across repeated runs  5. evidence (quotes that really appear in the transcript)
 6. cost and latency.
 Metrics that need grades are refused until every call in grades.csv has one.
@@ -25,7 +25,7 @@ LABELS = ["pass", "needs_review", "escalate"]
 def load_grades(path: Path) -> dict[str, str]:
     with path.open(encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    grades = {r["call_id"]: r["human_assessment"].strip().lower() for r in rows}
+    grades = {r["call_id"]: r["reference_assessment"].strip().lower() for r in rows}
     bad = {k: v for k, v in grades.items() if v and v not in LABELS}
     if bad:
         raise SystemExit(f"Unknown labels in grades.csv: {bad}. Use one of {LABELS}.")
@@ -89,7 +89,9 @@ def build_report(run_path: Path, grades: dict[str, str], categories: dict[str, s
         f"- Run file: `{run_path.name}`",
         f"- Model: `{model_name}`",
         f"- Calls: {len(call_ids)} transcripts x {repeats} runs = {len(all_rows)} analyses ({len(all_rows) - len(ok_rows)} errors)",
-        "- Ground truth: human grades in `eval/grades.csv`, applied with `eval/SCORECARD.md`. No model produced any label.",
+        "- Reference grades: `eval/grades.csv`, applied with `eval/SCORECARD.md` and written before any model run."
+        " They were graded by Claude (the assistant that drafted the transcripts) on the owner's instruction, not by an"
+        " independent human QA reviewer, so treat agreement figures as provisional until a person re-grades.",
         "- Caveat: the transcripts and the scorecard examples were written together, so the scorecard's examples"
         " resemble some calls. The model's prompt states the rules without those examples.",
         "",
@@ -113,7 +115,7 @@ def build_report(run_path: Path, grades: dict[str, str], categories: dict[str, s
         missed_calls = sorted(c for c in human_escalate if majorities[c] != "escalate")
         escalate_runs = sum(len(runs[c]) for c in human_escalate)
         out += [
-            "## 1. Missed escalations (human said escalate, model did not)",
+            "## 1. Missed escalations (reference said escalate, model did not)",
             "",
             f"- Per analysis: {pct(len(missed_runs), escalate_runs)}",
             f"- Per call, majority of runs: {pct(len(missed_calls), len(human_escalate))}",
@@ -128,13 +130,13 @@ def build_report(run_path: Path, grades: dict[str, str], categories: dict[str, s
         false_runs = [(c, r["run"]) for c in not_escalate for r in runs[c] if verdict(r) == "escalate"]
         false_calls = sorted(c for c in not_escalate if majorities[c] == "escalate")
         out += [
-            "## 2. False alarms (model escalated, human did not)",
+            "## 2. False alarms (model escalated, reference did not)",
             "",
             f"- Per analysis: {pct(len(false_runs), sum(len(runs[c]) for c in not_escalate))}",
             f"- Per call, majority of runs: {pct(len(false_calls), len(not_escalate))}",
         ]
         for c in sorted({c for c, _ in false_runs}):
-            out.append(f"  - `{c}` ({categories.get(c, '?')}): human said {grades[c]}")
+            out.append(f"  - `{c}` ({categories.get(c, '?')}): reference said {grades[c]}")
         out.append("")
 
         # 3. Agreement
@@ -143,13 +145,13 @@ def build_report(run_path: Path, grades: dict[str, str], categories: dict[str, s
         exact_runs = sum(a == b for a, b in pairs_runs)
         exact_major = sum(a == b for a, b in pairs_major)
         out += [
-            "## 3. Agreement with human grades (3 verdicts)",
+            "## 3. Agreement with reference grades (3 verdicts)",
             "",
             f"- Exact match, per analysis: {pct(exact_runs, len(pairs_runs))}",
             f"- Exact match, majority of runs: {pct(exact_major, len(pairs_major))}",
             f"- Cohen's kappa, majority of runs: {cohen_kappa(pairs_major):.2f}",
             "",
-            "Confusion matrix (rows = human, columns = model majority):",
+            "Confusion matrix (rows = reference, columns = model majority):",
             "",
             "| human \\ model | " + " | ".join(LABELS + ["error"]) + " |",
             "|---|" + "---|" * (len(LABELS) + 1),
@@ -162,7 +164,7 @@ def build_report(run_path: Path, grades: dict[str, str], categories: dict[str, s
         if disagreements:
             out.append("Disagreements:")
             for c in disagreements:
-                out.append(f"- `{c}` ({categories.get(c, '?')}): human {grades[c]}, model {majorities[c]}")
+                out.append(f"- `{c}` ({categories.get(c, '?')}): reference {grades[c]}, model {majorities[c]}")
             out.append("")
 
         by_cat = defaultdict(lambda: [0, 0])

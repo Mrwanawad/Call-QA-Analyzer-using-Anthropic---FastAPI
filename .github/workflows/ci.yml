@@ -23,3 +23,23 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the stack with the offline provider
+        run: |
+          echo "LLM_PROVIDER=fake" > .env
+          docker compose up -d --build --wait
+      - name: Analyze a call and read it back from Postgres
+        run: |
+          curl -sf localhost:8000/health | tee health.json
+          grep -q '"database":true' health.json
+          id=$(curl -sf -X POST localhost:8000/analyze-call -H "Content-Type: application/json" \
+               -d @sample_transcripts/clean_call.json | python3 -c "import json,sys; print(json.load(sys.stdin)['analysis_id'])")
+          test -n "$id" && test "$id" != "None"
+          curl -sf localhost:8000/analyses/$id | grep -q '"status":"ok"'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs

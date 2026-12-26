@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call QA Analyzer</title>
+<meta name="description" content="Review a clinic phone call: verdict, compliance findings and the exact words that support them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=GFS+Didot&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #fcfcfa;
+    --desk: #e9ece8;
+    --ink: #1d2733;
+    --ink-soft: #4a5562;
+    --rule: #c9cfc8;
+    --mark: #f4e49a;
+    --mark-strong: #ecd25a;
+    --pass: #2f6b4f;
+    --review: #8a5d0b;
+    --escalate: #8e2a2a;
+    --display: "GFS Didot", Didot, "Bodoni 72", "Times New Roman", serif;
+    --text: "Times New Roman", Times, "Liberation Serif", serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--desk); }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 18px/1.5 var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--ink); }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+
+  header {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 40px 28px 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 32px;
+  }
+  h1 {
+    font: 400 44px/1.05 var(--display);
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+  .lede { margin: 6px 0 0; color: var(--ink-soft); max-width: 60ch; }
+  .header-links { font-weight: 700; font-size: 16px; display: flex; gap: 20px; }
+
+  main {
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 28px 64px;
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  /* The call record: the transcript sheet with highlighter marks */
+  .sheet {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    box-shadow: 0 1px 0 var(--rule), 0 14px 30px -22px rgba(29, 39, 51, 0.45);
+    padding: 26px 30px 30px;
+  }
+  .controls { display: grid; gap: 14px; margin-bottom: 18px; }
+  .field-label { font-weight: 700; font-size: 16px; display: block; margin-bottom: 4px; }
+  select, textarea, input {
+    width: 100%;
+    font: 17px/1.45 var(--text);
+    color: var(--ink);
+    background: #fff;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+    padding: 9px 11px;
+  }
+  textarea { min-height: 220px; resize: vertical; }
+  .meta-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 560px) { .meta-row { grid-template-columns: 1fr; } }
+  .actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+  button {
+    font: 700 17px/1 var(--text);
+    color: var(--paper);
+    background: var(--ink);
+    border: 0;
+    border-radius: 3px;
+    padding: 13px 22px;
+    cursor: pointer;
+  }
+  button:disabled { opacity: 0.55; cursor: progress; }
+  .linkish {
+    background: none; color: var(--ink); padding: 0; font-weight: 700;
+    text-decoration: underline; text-underline-offset: 3px;
+  }
+  .hint { color: var(--ink-soft); font-size: 16px; }
+
+  .record-head {
+    display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px 18px;
+    border-top: 2px solid var(--ink);
+    padding-top: 12px; margin-top: 6px;
+  }
+  .record-head h2 { font: 400 26px/1.2 var(--display); margin: 0; }
+  .record-meta { font-weight: 700; font-size: 15px; color: var(--ink-soft); }
+  .transcript { margin: 14px 0 0; padding: 0; list-style: none; }
+  .line { display: grid; grid-template-columns: 64px 1fr; gap: 12px; padding: 7px 0; border-bottom: 1px solid #eceee9; }
+  .speaker { font-weight: 700; font-size: 15px; padding-top: 2px; color: var(--ink-soft); }
+  .line.agent .speaker { color: var(--ink); }
+  .line.note .utterance { color: var(--ink-soft); font-style: italic; }
+  mark {
+    background: linear-gradient(transparent 12%, var(--mark) 12%, var(--mark) 88%, transparent 88%);
+    color: inherit;
+    padding: 0 1px;
+    border-radius: 2px;
+    transition: background-color 120ms;
+  }
+  mark.active { background: var(--mark-strong); }
+  mark sup { font-weight: 700; font-size: 12px; margin-left: 2px; }
+
+  /* The verdict panel */
+  .verdict-panel { position: sticky; top: 18px; display: grid; gap: 18px; }
+  .verdict {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-left: 8px solid var(--ink-soft);
+    padding: 20px 24px;
+  }
+  .verdict[data-v="pass"] { border-left-color: var(--pass); }
+  .verdict[data-v="needs_review"] { border-left-color: var(--review); }
+  .verdict[data-v="escalate"] { border-left-color: var(--escalate); }
+  .verdict-word { font: 400 46px/1 var(--display); margin: 0 0 4px; }
+  .verdict[data-v="pass"] .verdict-word { color: var(--pass); }
+  .verdict[data-v="needs_review"] .verdict-word { color: var(--review); }
+  .verdict[data-v="escalate"] .verdict-word { color: var(--escalate); }
+  .verdict p { margin: 8px 0 0; }
+  .escalation { font-weight: 700; color: var(--escalate); }
+
+  .panel { background: var(--paper); border: 1px solid var(--rule); padding: 18px 24px 20px; }
+  .panel h3 { font: 400 22px/1.2 var(--display); margin: 0 0 10px; }
+  .findings { list-style: none; margin: 0; padding: 0; }
+  .finding { padding: 11px 0; border-top: 1px solid #eceee9; cursor: default; }
+  .finding:first-child { border-top: 0; padding-top: 2px; }
+  .finding-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-weight: 700; font-size: 16px; }
+  .ref { min-width: 22px; height: 22px; border-radius: 11px; background: var(--mark); display: inline-grid; place-items: center; font-size: 13px; }
+  .sev-critical { color: var(--escalate); }
+  .sev-moderate { color: var(--review); }
+  .sev-minor { color: var(--ink-soft); }
+  .sev-positive { color: var(--pass); }
+  .finding p { margin: 4px 0 0; }
+  .quote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--rule); color: var(--ink-soft); }
+  .unverified { font-weight: 700; color: var(--escalate); font-size: 15px; }
+
+  .scores { display: grid; gap: 10px; }
+  .score { display: grid; grid-template-columns: 130px 1fr 40px; gap: 12px; align-items: center; font-size: 16px; }
+  .score b { font-weight: 700; }
+  .bar { height: 8px; background: #e3e6e1; border-radius: 4px; overflow: hidden; }
+  .bar span { display: block; height: 100%; background: var(--ink); }
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-top: 14px; font-size: 16px; }
+  .notes ul { margin: 4px 0 0; padding-left: 18px; }
+  @media (max-width: 560px) { .notes { grid-template-columns: 1fr; } }
+
+  .usage { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 15px; color: var(--ink-soft); }
+  .usage b { color: var(--ink); }
+
+  .empty { color: var(--ink-soft); }
+  .error-box { border-left: 8px solid var(--escalate); }
+  .spinner-text::after { content: ""; animation: dots 1.2s steps(4, end) infinite; }
+  @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+  @media (prefers-reduced-motion: reduce) { .spinner-text::after { animation: none; content: "..."; } mark { transition: none; } }
+  footer { max-width: 1240px; margin: 0 auto; padding: 0 28px 40px; color: var(--ink-soft); font-size: 15px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Call QA Analyzer</h1>
+    <p class="lede">Choose a call or paste one. It gets a verdict, and each finding is marked on the transcript with the exact words behind it.</p>
+  </div>
+  <nav class="header-links" aria-label="Project links">
+    <a href="/docs">API docs</a>
+    <a href="https://github.com/Mrwanawad/Call-QA-Analyzer-using-Anthropic---FastAPI">Source and eval results</a>
+  </nav>
+</header>
+
+<main>
+  <section class="sheet" aria-labelledby="record-title">
+    <form class="controls" id="form">
+      <div>
+        <label class="field-label" for="sample">Sample call</label>
+        <select id="sample"></select>
+      </div>
+      <div id="paste-area" hidden>
+        <label class="field-label" for="transcript">Transcript</label>
+        <textarea id="transcript" placeholder="Agent: Thank you for calling...&#10;Caller: Hi, I'd like to..." maxlength="20000"></textarea>
+        <div class="meta-row" style="margin-top:12px">
+          <div><label class="field-label" for="department">Department</label>
+            <select id="department">
+              <option>Scheduling</option><option>Records</option><option>Helpdesk</option>
+              <option>Onboarding</option><option>Follow-Ups</option>
+            </select></div>
+          <div><label class="field-label" for="agent">Agent name</label><input id="agent" value="Agent"></div>
+          <div><label class="field-label" for="duration">Duration (seconds)</label><input id="duration" type="number" min="0" value="120"></div>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="submit" id="run">Analyze call</button>
+        <button type="button" class="linkish" id="toggle">Paste your own transcript</button>
+        <span class="hint" id="quota" aria-live="polite"></span>
+      </div>
+    </form>
+
+    <div class="record-head">
+      <h2 id="record-title">Transcript</h2>
+      <span class="record-meta" id="record-meta"></span>
+    </div>
+    <ol class="transcript" id="lines" aria-label="Call transcript"></ol>
+  </section>
+
+  <aside class="verdict-panel" aria-live="polite" id="result">
+    <div class="panel empty">Run an analysis to see the verdict here. Findings link to the highlighted words on the left.</div>
+  </aside>
+</main>
+
+<footer>
+  Synthetic demo data only. Do not paste real patient information. Verdicts come from a language model and are checked against human grades in the repository's eval.
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const state = { samples: [], current: null, pasteMode: false, lastResult: null };
+const VERDICT = { pass: "Pass", needs_review: "Needs review", escalate: "Escalate" };
+const TYPE = {
+  hipaa_concern: "Privacy", misinformation: "Misinformation", rudeness: "Tone",
+  protocol_violation: "Protocol", positive_interaction: "Done well",
+};
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function loadSamples() {
+  const res = await fetch("/samples");
+  state.samples = await res.json();
+  $("sample").innerHTML = state.samples
+    .map((s, i) => `<option value="${i}">${esc(s.title)}</option>`).join("");
+  selectSample(0);
+}
+
+function selectSample(i) {
+  state.current = state.samples[i];
+  state.lastResult = null;
+  renderTranscript(state.current.call.transcript, []);
+  $("record-meta").textContent = `${state.current.call.department}, ${state.current.call.call_duration_seconds} s, agent ${state.current.call.agent_name}`;
+  $("result").innerHTML = `<div class="panel empty">Run an analysis to see the verdict here. Findings link to the highlighted words on the left.</div>`;
+}
+
+function currentCall() {
+  if (!state.pasteMode) return state.current.call;
+  return {
+    call_id: "DEMO-" + Date.now(),
+    agent_name: $("agent").value.trim() || "Agent",
+    call_date: new Date().toISOString().slice(0, 10),
+    call_duration_seconds: Math.max(0, parseInt($("duration").value, 10) || 0),
+    department: $("department").value,
+    transcript: $("transcript").value.trim(),
+  };
+}
+
+// Render the transcript line by line, wrapping evidence spans in numbered marks.
+function renderTranscript(text, flags) {
+  const spans = [];
+  flags.forEach((f, idx) => {
+    if (f.excerpt_span) spans.push({ start: f.excerpt_span[0], end: f.excerpt_span[1], ref: idx + 1 });
+  });
+  spans.sort((a, b) => a.start - b.start);
+  const clean = [];
+  for (const s of spans) { if (!clean.length || s.start >= clean[clean.length - 1].end) clean.push(s); }
+
+  const lines = [];
+  let offset = 0;
+  for (const raw of text.split("\n")) {
+    lines.push({ raw, start: offset, end: offset + raw.length });
+    offset += raw.length + 1;
+  }
+  $("lines").innerHTML = lines.map(({ raw, start, end }) => {
+    const m = raw.match(/^\s*(Agent|Caller)\s*:\s*/i);
+    const who = m ? m[1][0].toUpperCase() + m[1].slice(1).toLowerCase() : "";
+    const bodyStart = start + (m ? m[0].length : 0);
+    let html = "", cursor = bodyStart;
+    for (const s of clean) {
+      if (s.end <= bodyStart || s.start >= end) continue;
+      const a = Math.max(s.start, bodyStart), b = Math.min(s.end, end);
+      html += esc(text.slice(cursor, a));
+      html += `<mark data-ref="${s.ref}">${esc(text.slice(a, b))}<sup>${s.ref}</sup></mark>`;
+      cursor = b;
+    }
+    html += esc(text.slice(cursor, end));
+    const cls = who ? who.toLowerCase() : "note";
+    return `<li class="line ${cls}"><span class="speaker">${who || "&nbsp;"}</span><span class="utterance">${html}</span></li>`;
+  }).join("");
+}
+
+function renderResult(r) {
+  const flags = r.compliance_flags;
+  renderTranscript(currentCall().transcript, flags);
+  const p = r.agent_performance;
+  const score = (label, v) => `<div class="score"><b>${label}</b><div class="bar" role="img" aria-label="${label} ${Math.round(v * 100)} percent"><span style="width:${Math.round(v * 100)}%"></span></div><span>${v.toFixed(2)}</span></div>`;
+  const list = (xs) => xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="hint">None noted.</p>`;
+  const u = r.usage;
+  $("result").innerHTML = `
+    <div class="verdict" data-v="${r.overall_assessment}">
+      <p class="verdict-word">${VERDICT[r.overall_assessment]}</p>
+      ${r.escalation_required ? `<p class="escalation">Supervisor review needed: ${esc(r.escalation_reason || "")}</p>` : ""}
+      <p>${esc(r.assessment_reasoning)}</p>
+    </div>
+    <div class="panel">
+      <h3>Findings</h3>
+      ${flags.length ? `<ol class="findings">${flags.map((f, i) => `
+        <li class="finding" data-ref="${i + 1}" tabindex="0">
+          <div class="finding-head"><span class="ref">${i + 1}</span><span class="sev-${f.severity}">${TYPE[f.type] || f.type}, ${f.severity}</span></div>
+          <p>${esc(f.description)}</p>
+          <p class="quote">${esc(f.transcript_excerpt)}</p>
+          ${f.excerpt_verified ? "" : `<p class="unverified">This quote does not appear in the transcript. Treat it as unsupported.</p>`}
+        </li>`).join("")}</ol>` : `<p class="hint">No findings.</p>`}
+    </div>
+    <div class="panel">
+      <h3>Agent scores</h3>
+      <div class="scores">${score("Professionalism", p.professionalism_score)}${score("Accuracy", p.accuracy_score)}${score("Resolution", p.resolution_score)}</div>
+      <div class="notes"><div><b>Strengths</b>${list(p.strengths)}</div><div><b>To improve</b>${list(p.improvements)}</div></div>
+    </div>
+    <div class="usage"><span>Model <b>${esc(u.model)}</b></span><span>Time <b>${(u.latency_ms / 1000).toFixed(1)} s</b></span><span>Cost <b>${u.cost_usd == null ? "n/a" : "$" + u.cost_usd.toFixed(4)}</b></span><span>Tokens <b>${u.input_tokens} in, ${u.output_tokens} out</b></span></div>`;
+  linkFindings();
+}
+
+function linkFindings() {
+  const setActive = (ref, on) => document.querySelectorAll(`mark[data-ref="${ref}"]`).forEach((m) => m.classList.toggle("active", on));
+  document.querySelectorAll(".finding").forEach((el) => {
+    const ref = el.dataset.ref;
+    el.addEventListener("mouseenter", () => setActive(ref, true));
+    el.addEventListener("mouseleave", () => setActive(ref, false));
+    el.addEventListener("focus", () => setActive(ref, true));
+    el.addEventListener("blur", () => setActive(ref, false));
+  });
+}
+
+async function analyze(ev) {
+  ev.preventDefault();
+  const call = currentCall();
+  if (!call.transcript) { showError("Paste a transcript first, with one line per speaker turn."); return; }
+  if (state.pasteMode) renderTranscript(call.transcript, []);
+  $("run").disabled = true;
+  $("result").innerHTML = `<div class="panel"><span class="spinner-text">Reviewing the call</span><p class="hint">This usually takes 10 to 30 seconds.</p></div>`;
+  try {
+    const res = await fetch("/analyze-call", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(call) });
+    const body = await res.json();
+    if (!res.ok) {
+      const msg = body.error ? body.error.message : (body.detail && body.detail[0] ? `Check the input: ${body.detail[0].msg}.` : "The request failed.");
+      showError(msg);
+    } else {
+      renderResult(body);
+    }
+  } catch (e) {
+    showError("Could not reach the server. Check your connection and try again.");
+  } finally {
+    $("run").disabled = false;
+    refreshQuota();
+  }
+}
+
+function showError(msg) {
+  $("result").innerHTML = `<div class="panel error-box"><h3>Not analyzed</h3><p>${esc(msg)}</p></div>`;
+}
+
+async function refreshQuota() {
+  try {
+    const q = await (await fetch("/limits")).json();
+    const parts = [];
+    if (q.per_ip_per_hour) parts.push(`${q.per_ip_per_hour} analyses per hour per visitor`);
+    if (q.remaining_today != null) parts.push(`${q.remaining_today} left today`);
+    $("quota").textContent = parts.join(", ");
+  } catch (e) { /* quota text is optional */ }
+}
+
+$("sample").addEventListener("change", (e) => selectSample(+e.target.value));
+$("toggle").addEventListener("click", () => {
+  state.pasteMode = !state.pasteMode;
+  $("paste-area").hidden = !state.pasteMode;
+  $("sample").disabled = state.pasteMode;
+  $("toggle").textContent = state.pasteMode ? "Use a sample call instead" : "Paste your own transcript";
+  if (state.pasteMode) {
+    $("lines").innerHTML = "";
+    $("record-meta").textContent = "Your transcript";
+    $("result").innerHTML = `<div class="panel empty">Paste a transcript with one turn per line, starting with Agent: or Caller:.</div>`;
+    $("transcript").focus();
+  } else {
+    selectSample(+$("sample").value);
+  }
+});
+$("form").addEventListener("submit", analyze);
+loadSamples();
+refreshQuota();
+</script>
+</body>
+</html>

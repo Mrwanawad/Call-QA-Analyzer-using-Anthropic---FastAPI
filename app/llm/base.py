@@ -28,6 +28,10 @@ from app.models import LLMAnalysis
 logger = logging.getLogger(__name__)
 
 
+class LLMNotConfigured(Exception):
+    """The selected provider has no API key (or an unknown provider name)."""
+
+
 class LLMOutputError(Exception):
     """The model replied, but not with a usable analysis (refusal, truncation, schema mismatch)."""
 

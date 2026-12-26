@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import os
 
-os.environ.setdefault("LLM_PROVIDER", "fake")
-os.environ.setdefault("ANTHROPIC_API_KEY", "")
-os.environ.setdefault("OPENAI_API_KEY", "")
-os.environ.setdefault("DATABASE_URL", "")
+# Force the same environment locally and in CI: fake provider, dummy keys, no database.
+os.environ["LLM_PROVIDER"] = "fake"
+os.environ["ANTHROPIC_API_KEY"] = "test-key-not-real"
+os.environ["OPENAI_API_KEY"] = "test-key-not-real"
+os.environ["DATABASE_URL"] = ""
 
 import asyncio  # noqa: E402
 

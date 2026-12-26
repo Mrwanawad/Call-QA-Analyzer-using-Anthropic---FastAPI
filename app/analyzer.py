@@ -8,7 +8,7 @@ from functools import lru_cache
 
 from app.config import settings
 from app.evidence import excerpt_in_transcript, find_span
-from app.llm.base import LLMCall, LLMProvider
+from app.llm.base import LLMCall, LLMNotConfigured, LLMProvider
 from app.models import (
     CallAnalysisResponse,
     CallTranscriptRequest,
@@ -27,10 +27,14 @@ def get_provider() -> LLMProvider:
     """Build the configured provider once per process; its SDK client pools connections."""
     name = settings.llm_provider.lower()
     if name == "anthropic":
+        if not settings.anthropic_api_key:
+            raise LLMNotConfigured("ANTHROPIC_API_KEY is not set")
         from app.llm.anthropic_provider import AnthropicProvider
 
         return AnthropicProvider()
     if name == "openai":
+        if not settings.openai_api_key:
+            raise LLMNotConfigured("OPENAI_API_KEY is not set")
         from app.llm.openai_provider import OpenAIProvider
 
         return OpenAIProvider()
@@ -38,7 +42,7 @@ def get_provider() -> LLMProvider:
         from app.llm.fake_provider import FakeProvider
 
         return FakeProvider()
-    raise ValueError(f"Unknown LLM_PROVIDER '{settings.llm_provider}'. Use anthropic, openai or fake.")
+    raise LLMNotConfigured(f"Unknown LLM_PROVIDER '{settings.llm_provider}'. Use anthropic, openai or fake.")
 
 
 _semaphore: asyncio.Semaphore | None = None

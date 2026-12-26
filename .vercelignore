@@ -1,0 +1,10 @@
+.env
+.venv
+venv
+*.mp4
+eval/runs
+tests
+.github
+.pytest_cache
+.ruff_cache
+__pycache__

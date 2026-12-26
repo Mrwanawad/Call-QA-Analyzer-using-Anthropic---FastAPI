@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import logging
 import uuid
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from app import db
 from app.analyzer import analyze_call
 from app.config import settings
 from app.errors import to_public_error
@@ -28,6 +30,14 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    await db.init_db()
+    yield
+    await db.close_db()
+
+
 app = FastAPI(
     title="Call QA Analyzer",
     description=(
@@ -35,6 +45,7 @@ app = FastAPI(
         "evidence, agent scores and an escalation decision."
     ),
     version="2.0.0",
+    lifespan=lifespan,
 )
 
 
@@ -66,13 +77,23 @@ async def analysis_failed_handler(request: Request, exc: AnalysisFailed) -> JSON
     )
 
 
+async def analyze_and_record(item: CallTranscriptRequest, request_id: str) -> CallAnalysisResponse:
+    try:
+        result = await analyze_call(item)
+    except Exception as exc:
+        logger.exception("analysis failed | request_id=%s call=%s", request_id, item.call_id)
+        await db.save(item, error_code=to_public_error(exc).code)
+        raise
+    result.analysis_id = await db.save(item, result)
+    return result
+
+
 @app.post("/analyze-call", response_model=CallAnalysisResponse)
 async def post_analyze_call(body: CallTranscriptRequest, request: Request) -> CallAnalysisResponse:
     """Analyze one call transcript."""
     try:
-        return await analyze_call(body)
+        return await analyze_and_record(body, request.state.request_id)
     except Exception as exc:
-        logger.exception("analysis failed | request_id=%s call=%s", request.state.request_id, body.call_id)
         raise AnalysisFailed(exc) from exc
 
 
@@ -82,10 +103,9 @@ async def post_batch_analyze(body: BatchAnalyzeRequest, request: Request) -> Bat
 
     async def one(item: CallTranscriptRequest) -> BatchItemResult:
         try:
-            result = await analyze_call(item)
+            result = await analyze_and_record(item, request.state.request_id)
             return BatchItemResult(call_id=item.call_id, status="ok", result=result)
         except Exception as exc:
-            logger.exception("batch item failed | request_id=%s call=%s", request.state.request_id, item.call_id)
             public = to_public_error(exc)
             return BatchItemResult(
                 call_id=item.call_id,
@@ -99,6 +119,36 @@ async def post_batch_analyze(body: BatchAnalyzeRequest, request: Request) -> Bat
     return BatchAnalyzeResponse(succeeded=succeeded, failed=len(results) - succeeded, results=results)
 
 
+@app.get("/analyses")
+async def list_analyses(limit: int = Query(20, ge=1, le=200)) -> list[dict]:
+    """Most recent stored analyses (summary rows). Empty when no database is configured."""
+    rows = await db.recent(limit)
+    return [
+        {
+            "analysis_id": r.id,
+            "created_at": r.created_at,
+            "call_id": r.call_id,
+            "department": r.department,
+            "status": r.status,
+            "error_code": r.error_code,
+            "overall_assessment": r.overall_assessment,
+            "escalation_required": r.escalation_required,
+            "model": r.model,
+            "cost_usd": r.cost_usd,
+            "latency_ms": r.latency_ms,
+        }
+        for r in rows
+    ]
+
+
+@app.get("/analyses/{analysis_id}")
+async def get_analysis(analysis_id: int) -> dict:
+    row = await db.get(analysis_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="analysis not found")
+    return {"analysis_id": row.id, "created_at": row.created_at, "status": row.status, "result": row.result}
+
+
 @app.get("/health")
 async def health_check() -> dict:
-    return {"status": "ok", "provider": settings.llm_provider}
+    return {"status": "ok", "provider": settings.llm_provider, "database": db.enabled()}

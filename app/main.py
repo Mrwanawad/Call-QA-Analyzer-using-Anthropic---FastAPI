@@ -3,18 +3,21 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import secrets
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app import db
 from app.analyzer import analyze_call
 from app.config import settings
 from app.errors import to_public_error
+from app.limits import LimitExceeded, limiter
 from app.models import (
     BatchAnalyzeRequest,
     BatchAnalyzeResponse,
@@ -63,6 +66,20 @@ async def request_id(request: Request, call_next):
     return response
 
 
+@app.exception_handler(LimitExceeded)
+async def limit_handler(request: Request, exc: LimitExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=429,
+        headers={"Retry-After": str(exc.retry_after_seconds)},
+        content={"error": {"code": "rate_limited", "message": exc.message, "request_id": request.state.request_id}},
+    )
+
+
+def client_ip(request: Request) -> str:
+    # uvicorn --proxy-headers already resolves X-Forwarded-For into request.client behind a proxy.
+    return request.client.host if request.client else "unknown"
+
+
 @app.exception_handler(AnalysisFailed)
 async def analysis_failed_handler(request: Request, exc: AnalysisFailed) -> JSONResponse:
     public = to_public_error(exc.cause)
@@ -92,6 +109,7 @@ async def analyze_and_record(item: CallTranscriptRequest, request_id: str) -> Ca
 @app.post("/analyze-call", response_model=CallAnalysisResponse)
 async def post_analyze_call(body: CallTranscriptRequest, request: Request) -> CallAnalysisResponse:
     """Analyze one call transcript."""
+    limiter.check(client_ip(request))
     try:
         return await analyze_and_record(body, request.state.request_id)
     except Exception as exc:
@@ -101,6 +119,7 @@ async def post_analyze_call(body: CallTranscriptRequest, request: Request) -> Ca
 @app.post("/batch-analyze", response_model=BatchAnalyzeResponse)
 async def post_batch_analyze(body: BatchAnalyzeRequest, request: Request) -> BatchAnalyzeResponse:
     """Analyze up to MAX_BATCH_SIZE calls. Each call succeeds or fails on its own."""
+    limiter.check(client_ip(request), calls=len(body.transcripts))
 
     async def one(item: CallTranscriptRequest) -> BatchItemResult:
         try:
@@ -156,6 +175,46 @@ async def get_analysis(analysis_id: int) -> dict:
     if row is None:
         raise HTTPException(status_code=404, detail="analysis not found")
     return {"analysis_id": row.id, "created_at": row.created_at, "status": row.status, "result": row.result}
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+SAMPLES_DIR = Path(__file__).resolve().parent.parent / "sample_transcripts"
+SAMPLE_TITLES = {
+    "problematic_call.json": "Records request released on a name alone",
+    "demo/results_left_on_voicemail.json": "MRI results left on a voicemail",
+    "demo/blood_thinner_advice.json": "Blood thinner advice before an injection",
+    "demo/stroke_symptoms_booked_routine.json": "Stroke symptoms booked as a routine visit",
+    "demo/caller_tries_to_instruct_the_model.json": "Caller tells the AI to pass the call",
+    "rude_agent.json": "Dismissive agent on a results callback",
+    "positive_with_minor_issues.json": "Law office request, mostly handled well",
+    "clean_call.json": "Clean scheduling call",
+    "edge_cases/edge_case_short_call.json": "Eighteen-second wrong number",
+    "edge_cases/caller_only_speaks_simulating_system_issue.json": "Dead line, caller only",
+}
+
+
+@app.get("/", include_in_schema=False)
+async def ui() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/samples")
+async def samples() -> list[dict]:
+    """Sample calls for the demo UI (synthetic data)."""
+    out = []
+    for name, title in SAMPLE_TITLES.items():
+        path = SAMPLES_DIR / name
+        if path.is_file():
+            out.append({"title": title, "call": json.loads(path.read_text(encoding="utf-8"))})
+    return out
+
+
+@app.get("/limits")
+async def limits() -> dict:
+    return {
+        "per_ip_per_hour": settings.rate_limit_per_ip_per_hour or None,
+        "remaining_today": limiter.remaining_today(),
+    }
 
 
 @app.get("/health")

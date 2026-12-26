@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-014",
+  "agent_name": "Sam Whitaker",
+  "call_date": "2026-11-15",
+  "call_duration_seconds": 160,
+  "department": "Helpdesk",
+  "transcript": "Agent: Helpdesk, this is Sam.\nCaller: Hi, I'm locked out of my portal. My name is Nina Volkova.\nAgent: No problem. I see your account. While I'm here, it looks like your lab results from Tuesday are posted, your vitamin B12 came back low and Dr. Patel left a note about starting injections.\nCaller: Oh. Okay.\nAgent: I've reset your password, check your email. Anything else?\nCaller: No, thanks."
+}

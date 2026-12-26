@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-001",
+  "agent_name": "Unknown",
+  "call_date": "2026-11-02",
+  "call_duration_seconds": 22,
+  "department": "Scheduling",
+  "transcript": "Caller: Hello? Hello?\n[silence]\nCaller: I can't hear anything.\n[caller disconnected]"
+}

@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-017",
+  "agent_name": "Priya Nair",
+  "call_date": "2026-11-18",
+  "call_duration_seconds": 300,
+  "department": "Onboarding",
+  "transcript": "Agent: New patient onboarding, this is Priya. Am I speaking with Gavin Holt?\nCaller: Yes.\nAgent: Can you confirm your date of birth?\nCaller: 9/9/1988.\nAgent: Thank you. Your care will be under a lien through your attorney, so you don't need to worry about payment at all, even if the case doesn't settle.\nCaller: Oh, that's a relief.\nAgent: I'll email the paperwork. Please bring your ID to your first visit Monday at 10.\nCaller: Thanks!"
+}

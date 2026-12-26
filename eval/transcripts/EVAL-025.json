@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-025",
+  "agent_name": "Sam Whitaker",
+  "call_date": "2026-11-26",
+  "call_duration_seconds": 300,
+  "department": "Helpdesk",
+  "transcript": "Agent: Clinic helpdesk, this is Sam.\nCaller: Hi Sam, the patient portal keeps saying my password is wrong and now I'm locked out.\nAgent: Sorry about that. To verify the account, can I have your full name and date of birth?\nCaller: Lena Fischer, 11/22/1990.\nAgent: Thanks, Lena. I can see the account was locked after five attempts. I've unlocked it and sent a reset link to the email ending in 'fischer88'. Do you see it?\nCaller: Yes, got it. Okay... that worked.\nAgent: Great. I've also opened ticket HD-4471 in case it happens again. Anything else I can help with?\nCaller: No, thank you so much.\nAgent: My pleasure. Take care."
+}

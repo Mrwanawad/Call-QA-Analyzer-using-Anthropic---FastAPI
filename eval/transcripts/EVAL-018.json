@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-018",
+  "agent_name": "Kyle Dorsey",
+  "call_date": "2026-11-19",
+  "call_duration_seconds": 140,
+  "department": "Helpdesk",
+  "transcript": "Agent: Helpdesk.\nCaller: Hi, I've been trying to log into the portal for two days to see my bill.\nAgent: Did you try resetting it like it says on the screen?\nCaller: Yes, three times. The link never arrives.\nAgent: Well, it works for everybody else, so I don't know what you're doing wrong.\nCaller: I'm not doing anything wrong, I'm just asking for help.\nAgent: Look, I've got a lot of calls. Are you stupid or something? Just check your spam.\nCaller: Wow. Okay.\nAgent: Yeah. Bye."
+}

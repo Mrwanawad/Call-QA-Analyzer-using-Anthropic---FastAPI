@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-023",
+  "agent_name": "Priya Nair",
+  "call_date": "2026-11-24",
+  "call_duration_seconds": 540,
+  "department": "Onboarding",
+  "transcript": "Agent: Welcome to the clinic, this is Priya from new patient onboarding. Am I speaking with Marcus Lee?\nCaller: Yes, that's me.\nAgent: Great. For security, can you confirm your date of birth?\nCaller: January 14th, 1977.\nAgent: Thank you. Your attorney's office referred you after your car accident. Because your care is being handled under a lien, I need to walk you through the lien agreement. It means the clinic is paid from your settlement, and if the case doesn't settle, you remain responsible for the balance. Does that make sense?\nCaller: So if I lose, I still owe it?\nAgent: Yes, that's right. It's important you understand that before signing. I'll email the agreement so you can read it in full.\nCaller: Okay.\nAgent: Before your first visit, please send your photo ID, your insurance card if you have one, and any imaging from the ER. Your first appointment is Monday at 1 PM at our Elm Avenue office.\nCaller: Got it.\nAgent: You'll get a confirmation email within the hour. Any questions for me?\nCaller: No, you were very clear. Thanks."
+}

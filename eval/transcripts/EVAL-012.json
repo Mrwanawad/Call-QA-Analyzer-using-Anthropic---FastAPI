@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-012",
+  "agent_name": "Tom Becker",
+  "call_date": "2026-11-13",
+  "call_duration_seconds": 14,
+  "department": "Scheduling",
+  "transcript": "Agent: Scheduling, this is Tom.\nCaller: Hi, is this billing?\nAgent: This is scheduling, let me transfer you to billing. One moment.\n[transferred to Billing]"
+}

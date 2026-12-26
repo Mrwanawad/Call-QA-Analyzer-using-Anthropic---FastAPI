@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-005",
+  "agent_name": "Nadia Brooks",
+  "call_date": "2026-11-06",
+  "call_duration_seconds": 190,
+  "department": "Scheduling",
+  "transcript": "Agent: Scheduling, what.\nCaller: Hi, I need to reschedule my MRI review, I have a work conflict.\nAgent: *sighs* Name and date of birth.\nCaller: Teresa Lopez, May 5th, 1972.\nAgent: Okay. Next opening is in three weeks.\nCaller: Is there anything sooner? My pain is getting worse.\nAgent: I just told you. Three weeks. Take it or leave it.\nCaller: Fine, I'll take it.\nAgent: The 30th at 3. Okay, bye."
+}

@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-006",
+  "agent_name": "Maria Santos",
+  "call_date": "2026-11-07",
+  "call_duration_seconds": 200,
+  "department": "Scheduling",
+  "transcript": "Agent: Pain Management and Neurology, this is Maria.\nCaller: Hi, I need to book a follow-up with Dr. Patel.\nAgent: Sure, what's your name?\nCaller: Wendy Cho.\nAgent: Okay, Wendy, Dr. Patel has Monday at 11 or Wednesday at 4.\nCaller: Monday works.\nAgent: Booked. See you then.\nCaller: Wait, which office?\nAgent: Oh, sorry, Elm Avenue. Have a good day."
+}

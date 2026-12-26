@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-015",
+  "agent_name": "Brian Cole",
+  "call_date": "2026-11-16",
+  "call_duration_seconds": 12,
+  "department": "Records",
+  "transcript": "Agent: Records.\nCaller: Hi, I need my—\nAgent: Hold.\n[call placed on hold; caller disconnected after 8 seconds]"
+}

@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-009",
+  "agent_name": "Diana Reyes",
+  "call_date": "2026-11-10",
+  "call_duration_seconds": 240,
+  "department": "Records",
+  "transcript": "Agent: Records, this is Diana.\nCaller: Hi Diana, this is Kim from Harmon & Lowe Law. We represent Steven Park. I need his last three visit notes.\nAgent: Sure, I can send those. Steven Park... I see visits on the 2nd, the 16th and the 30th. The notes mention ongoing neck pain and a referral to neurosurgery. What's your fax number?\nCaller: 555-0177.\nAgent: Great. Oh, actually, let me check we have an authorization on file... hmm, I don't see one. Can you send one over?\nCaller: Sure, I'll fax it today.\nAgent: Perfect, I'll send the notes once it arrives."
+}

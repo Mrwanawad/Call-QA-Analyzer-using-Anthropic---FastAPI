@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-026",
+  "agent_name": "Diana Reyes",
+  "call_date": "2026-11-27",
+  "call_duration_seconds": 260,
+  "department": "Records",
+  "transcript": "Agent: Records department, this is Diana. How may I help you?\nCaller: Hi, this is Paul from Westbrook Insurance. I need the visit notes for a claimant, Angela Moore.\nAgent: I can check that. Can you give me the patient's date of birth and your claim number?\nCaller: March 30th, 1984. Claim number WB-55120.\nAgent: Thank you. Let me check whether we have a signed authorization for Westbrook on file... I don't see one for this patient.\nCaller: Oh. Can you just send the notes and we'll get the form later?\nAgent: I'm sorry, I can't release anything without the patient's signed authorization. I can email you our release form now; once the patient signs it, we process requests within five business days.\nCaller: Fine, send the form to claims@westbrook-ins.com.\nAgent: Sent. The reference for this request is R-20391. Is there anything else?\nCaller: No, that's all.\nAgent: Thank you, Paul. Have a good day."
+}

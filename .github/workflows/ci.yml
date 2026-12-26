@@ -39,7 +39,8 @@ jobs:
           id=$(curl -sf -X POST localhost:8000/analyze-call -H "Content-Type: application/json" \
                -d @sample_transcripts/clean_call.json | python3 -c "import json,sys; print(json.load(sys.stdin)['analysis_id'])")
           test -n "$id" && test "$id" != "None"
-          curl -sf localhost:8000/analyses/$id | grep -q '"status":"ok"'
+          curl -sf -H "Authorization: Bearer local-admin" localhost:8000/analyses/$id | grep -q '"status":"ok"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8000/analyses/$id)" = "401"
       - name: Logs on failure
         if: failure()
         run: docker compose logs

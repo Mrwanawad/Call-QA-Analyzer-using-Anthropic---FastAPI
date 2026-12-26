@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from app import db
@@ -119,7 +120,15 @@ async def post_batch_analyze(body: BatchAnalyzeRequest, request: Request) -> Bat
     return BatchAnalyzeResponse(succeeded=succeeded, failed=len(results) - succeeded, results=results)
 
 
-@app.get("/analyses")
+def require_admin(authorization: str = Header(default="")) -> None:
+    """Stored results include quoted excerpts, so reading them needs ADMIN_TOKEN."""
+    if not settings.admin_token:
+        raise HTTPException(status_code=404, detail="Not Found")
+    if not secrets.compare_digest(authorization, f"Bearer {settings.admin_token}"):
+        raise HTTPException(status_code=401, detail="admin token required")
+
+
+@app.get("/analyses", dependencies=[Depends(require_admin)])
 async def list_analyses(limit: int = Query(20, ge=1, le=200)) -> list[dict]:
     """Most recent stored analyses (summary rows). Empty when no database is configured."""
     rows = await db.recent(limit)
@@ -141,7 +150,7 @@ async def list_analyses(limit: int = Query(20, ge=1, le=200)) -> list[dict]:
     ]
 
 
-@app.get("/analyses/{analysis_id}")
+@app.get("/analyses/{analysis_id}", dependencies=[Depends(require_admin)])
 async def get_analysis(analysis_id: int) -> dict:
     row = await db.get(analysis_id)
     if row is None:

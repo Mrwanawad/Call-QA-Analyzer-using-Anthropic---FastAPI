@@ -47,3 +47,14 @@ async def test_save_is_a_no_op_without_a_database():
 
     await db.close_db()
     assert await db.save(CallTranscriptRequest(**call_payload())) is None
+
+
+def test_stored_results_need_the_admin_token(client, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "admin_token", "")
+    assert client.get("/analyses").status_code == 404
+    monkeypatch.setattr(settings, "admin_token", "s3cret")
+    assert client.get("/analyses").status_code == 401
+    assert client.get("/analyses", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/analyses", headers={"Authorization": "Bearer s3cret"}).status_code == 200

@@ -30,6 +30,8 @@ class Settings(BaseSettings):
 
     # Postgres for results. Empty = results are not persisted (API still works).
     database_url: str = ""
+    # Bearer token for GET /analyses*. Empty = those endpoints are disabled.
+    admin_token: str = ""
 
     # Public demo guard rails (in-memory, per process).
     rate_limit_per_ip_per_hour: int = 0  # 0 = disabled

@@ -8,6 +8,7 @@ services:
         required: false
     environment:
       DATABASE_URL: postgresql+asyncpg://qa:qa@db:5432/call_qa
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-local-admin}
     depends_on:
       db:
         condition: service_healthy

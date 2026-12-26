@@ -1,8 +1,9 @@
 """Optional Postgres persistence for analysis results (SQLAlchemy async).
 
 Stores the verdict, the full JSON result, cost and latency for every call, success or failure.
-The transcript itself is not stored, only its SHA-256, so the results table holds no transcript
-text. Tables are created on startup; there is one table, so no migration tool is needed yet.
+The full transcript is not stored (only its SHA-256), but the result JSON contains the quoted
+excerpts and the model's reasoning, so it is still sensitive: the read endpoints need ADMIN_TOKEN.
+Tables are created on startup; there is one table, so no migration tool is needed yet.
 """
 
 from __future__ import annotations

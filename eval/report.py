@@ -90,6 +90,8 @@ def build_report(run_path: Path, grades: dict[str, str], categories: dict[str, s
         f"- Model: `{model_name}`",
         f"- Calls: {len(call_ids)} transcripts x {repeats} runs = {len(all_rows)} analyses ({len(all_rows) - len(ok_rows)} errors)",
         "- Ground truth: human grades in `eval/grades.csv`, applied with `eval/SCORECARD.md`. No model produced any label.",
+        "- Caveat: the transcripts and the scorecard examples were written together, so the scorecard's examples"
+        " resemble some calls. The model's prompt states the rules without those examples.",
         "",
     ]
 

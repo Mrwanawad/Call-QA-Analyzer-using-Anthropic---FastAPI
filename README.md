@@ -65,8 +65,9 @@ Errors return `{"error": {"code", "message", "request_id"}}`. Provider details s
 
 `eval/SCORECARD.md` is the QA standard. `eval/transcripts/` holds 30 synthetic calls:
 clean calls, rude agents, privacy breaches, subtle misinformation, very short calls,
-callers who try to instruct the model, and borderline cases. Each call was graded by a
-person in `eval/grades.csv`. No model wrote any of the labels.
+callers who try to instruct the model, and borderline cases. The transcripts were drafted
+with an AI assistant. Every verdict in `eval/grades.csv` is filled in by a person reading the
+transcript against the scorecard. No model writes the ground truth.
 
 ```bash
 python -m eval.run_eval --repeats 3          # prints the estimated cost, spends nothing

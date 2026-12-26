@@ -23,7 +23,7 @@ Open `.env` and set **one** key:
 No key yet? Set `LLM_PROVIDER=fake` to run the whole service offline. The fake provider returns placeholder results and never judges a call.
 
 ```bash
-uvicorn app.main:app --port 8000
+uvicorn app.main:app --port 8000     # UI at http://localhost:8000
 curl -X POST http://localhost:8000/analyze-call \
   -H "Content-Type: application/json" \
   -d @sample_transcripts/problematic_call.json
@@ -34,6 +34,52 @@ Smoke-check the three original samples against the running server:
 ```bash
 python evaluate.py      # QA_BASE_URL=http://host:port to point elsewhere
 ```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    UI["Demo UI (/)"] --> API
+    Client["API client"] --> API
+    subgraph API["FastAPI service"]
+        L["Usage limits<br/>per IP + daily budget"] --> A["Analyzer<br/>deadline + concurrency cap"]
+        A --> P["Prompt<br/>scorecard + fenced transcript"]
+        P --> R["Provider + retry policy<br/>transient and bad output only"]
+        R --> E["Evidence check<br/>quote must be in transcript"]
+    end
+    R -->|structured output| Anthropic["Anthropic<br/>claude-opus-5-5"]
+    R -->|structured output| OpenAI["OpenAI<br/>gpt-6.2-sol"]
+    E --> DB[("Postgres<br/>results, cost, latency")]
+    Eval["eval/: 30 graded calls x N runs"] --> A
+```
+
+One request goes through these steps:
+1. The analyzer waits for a free slot.
+2. It sends the scorecard prompt and the fenced transcript to the configured provider.
+3. The provider must answer in the response schema. Transient failures and unusable replies are retried.
+4. Every quoted excerpt is checked against the transcript.
+5. The result is stored with its cost and latency.
+
+## Run with Docker
+
+```bash
+cp .env.example .env      # add a key, or LLM_PROVIDER=fake
+docker compose up --build
+```
+
+The API and UI are on http://localhost:8000, with Postgres beside them. Stored results are at `GET /analyses`.
+
+## Public demo settings
+
+| Variable | Demo value | Meaning |
+|---|---|---|
+| `RATE_LIMIT_PER_IP_PER_HOUR` | 10 | Analyses per visitor per hour, 429 after that |
+| `DAILY_CALL_BUDGET` | 200 | Analyses per UTC day across everyone, caps spend at roughly $12 a day |
+| `MAX_TRANSCRIPT_CHARS` | 50000 | Longest transcript accepted |
+
+## Why there is no queue
+
+Batches are capped at 50 calls. A process-wide semaphore keeps the provider within its rate limit, and each call has its own deadline. So a batch request finishes in about the time of its slowest calls, with no extra moving parts. A queue earns its place only for thousands of calls processed overnight. For that, the better tool is Anthropic's Message Batches API, which runs asynchronously at half price. It would slot in behind the same provider interface.
 
 ## API
 
@@ -96,7 +142,10 @@ The tests stub the LLM at the provider interface, so they need no API key and no
 
 ```
 app/
-  main.py        endpoints, request ids, safe error responses
+  main.py        endpoints, demo UI routes, request ids, safe errors
+  db.py          optional Postgres persistence
+  limits.py      demo usage limits
+  static/        the demo UI (one HTML file)
   analyzer.py    shared provider, concurrency cap, deadline, evidence check
   prompts.py     system prompt (the QA scorecard) and transcript fencing
   evidence.py    verbatim-quote check used by the API and the eval

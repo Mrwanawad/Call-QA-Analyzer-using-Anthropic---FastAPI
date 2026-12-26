@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-029",
+  "agent_name": "Grace Kim",
+  "call_date": "2026-11-02",
+  "call_duration_seconds": 280,
+  "department": "Follow-Ups",
+  "transcript": "Agent: Hi, this is Grace calling from Pain Management and Neurology Clinic. May I speak with Helen Ortiz?\nCaller: Speaking.\nAgent: Thanks, Helen. Before I go on, can you confirm your date of birth?\nCaller: August 8th, 1958.\nAgent: Thank you. I'm following up after your epidural injection last week. How has your pain been?\nCaller: Better. Maybe a 4 now instead of a 7. A little soreness at the site.\nAgent: Glad to hear it's improving. Any fever, redness spreading from the site, or new weakness in your legs?\nCaller: No, nothing like that.\nAgent: Good. If any of those happen, call us right away, or go to the ER if it's after hours. I'll note your pain score for Dr. Patel. Your follow-up is on the 22nd at 11 AM. Does that still work?\nCaller: Yes.\nAgent: Perfect. Take care, Helen."
+}

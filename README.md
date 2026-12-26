@@ -61,6 +61,27 @@ Errors return `{"error": {"code", "message", "request_id"}}`. Provider details s
 - **Structured output.** The response schema is enforced by the provider: Anthropic `messages.parse` and OpenAI `responses.parse`. Nothing is parsed out of free text.
 - **Untrusted transcripts.** The transcript sits inside tags that it cannot close. The model is told to ignore any instruction inside it.
 
+## Proving the verdicts
+
+`eval/SCORECARD.md` is the QA standard. `eval/transcripts/` holds 30 synthetic calls:
+clean calls, rude agents, privacy breaches, subtle misinformation, very short calls,
+callers who try to instruct the model, and borderline cases. Each call was graded by a
+person in `eval/grades.csv`. No model wrote any of the labels.
+
+```bash
+python -m eval.run_eval --repeats 3          # prints the estimated cost, spends nothing
+python -m eval.run_eval --repeats 3 --yes    # runs every call 3 times
+python -m eval.report eval/runs/<file>.jsonl # writes eval/RESULTS.md
+```
+
+The report lists, in order of cost:
+1. Missed escalations.
+2. False alarms.
+3. Agreement with the human grades: exact match, Cohen's kappa and the confusion matrix.
+4. Consistency across runs.
+5. The share of quoted excerpts that really appear in the transcript.
+6. Cost and latency.
+
 ## Tests
 
 ```bash
@@ -81,5 +102,6 @@ app/
   errors.py      exception -> public error mapping
   pricing.py     list prices for cost per call
   llm/           anthropic, openai and offline fake providers; retry policy in base.py
+eval/            scorecard, synthetic transcripts, human grades, eval runner and report
 tests/
 ```

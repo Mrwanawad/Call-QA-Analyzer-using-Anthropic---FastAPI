@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-010",
+  "agent_name": "Brian Cole",
+  "call_date": "2026-11-11",
+  "call_duration_seconds": 95,
+  "department": "Records",
+  "transcript": "Agent: Records.\nCaller: Hi, I faxed a request for my records two weeks ago and haven't heard back.\nAgent: Name?\nCaller: Jamal Wright.\nAgent: We're backed up. It'll get done when it gets done.\nCaller: Can you at least tell me if you received it? I need them for a specialist on Monday.\nAgent: That's your problem, not mine. You should've asked earlier.\nCaller: Can I talk to a supervisor?\nAgent: [call disconnected by agent]"
+}

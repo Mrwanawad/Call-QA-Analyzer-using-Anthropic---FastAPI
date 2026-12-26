@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-008",
+  "agent_name": "Maria Santos",
+  "call_date": "2026-11-09",
+  "call_duration_seconds": 210,
+  "department": "Scheduling",
+  "transcript": "Agent: Thank you for calling Pain Management and Neurology Clinic, this is Maria. How can I help?\nCaller: Hi, I need to move my nerve block appointment.\nAgent: Happy to help. Can I have your full name and date of birth?\nCaller: Robert Hale, June 3rd, 1969.\nAgent: Thank you, Mr. Hale. I see you're booked for Thursday the 9th at 8:30 with Dr. Okafor. What day works better?\nCaller: Anything the following week, mornings.\nAgent: I have Tuesday the 14th at 9:00 AM or Wednesday the 15th at 10:15 AM, both at our Main Street location.\nCaller: Tuesday at nine.\nAgent: Done. Tuesday the 14th at 9:00 AM, Main Street, with Dr. Okafor. Please arrive 20 minutes early and bring a driver, since you may feel numb after the block.\nCaller: Good to know. Thanks.\nAgent: You're welcome. You'll get a text reminder the day before. Have a good afternoon."
+}

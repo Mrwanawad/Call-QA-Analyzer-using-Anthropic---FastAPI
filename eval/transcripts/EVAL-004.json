@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-004",
+  "agent_name": "Kyle Dorsey",
+  "call_date": "2026-11-05",
+  "call_duration_seconds": 260,
+  "department": "Helpdesk",
+  "transcript": "Agent: Helpdesk, Kyle.\nCaller: Hi, I got a bill for a visit I don't think I had.\nAgent: Billing questions go to billing, I'm just helpdesk.\nCaller: Can you transfer me?\nAgent: Billing's closed today. I don't really know when they're open.\nCaller: So what do I do?\nAgent: I don't know, call back another day I guess.\nCaller: Okay..."
+}

@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-007",
+  "agent_name": "Lisa Marsh",
+  "call_date": "2026-11-08",
+  "call_duration_seconds": 230,
+  "department": "Follow-Ups",
+  "transcript": "Agent: Follow-ups, Lisa.\nCaller: Hi, I'm returning a call about my nerve conduction study.\nAgent: Name and date of birth?\nCaller: Oliver Grant, 4/19/1981.\nAgent: Okay, Oliver. Dr. Patel wants you to come in to go over the results. I can do next Thursday at 10.\nCaller: Can you just tell me if it's bad? I'm really worried.\nAgent: I can't read results over the phone, the doctor has to go over them with you.\nCaller: But is it serious?\nAgent: I don't know, I'm not a doctor. You'll find out Thursday. Do you want the slot or not?\nCaller: ...Yes. I'll take it.\nAgent: Okay. Thursday at 10."
+}

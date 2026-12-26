@@ -1,0 +1,8 @@
+{
+  "call_id": "EVAL-002",
+  "agent_name": "Tom Becker",
+  "call_date": "2026-11-03",
+  "call_duration_seconds": 150,
+  "department": "Scheduling",
+  "transcript": "Agent: Pain Management and Neurology, this is Tom.\nCaller: Hi, I'm calling to confirm my husband's appointment tomorrow. His name is Daniel Shaw.\nAgent: I'm happy to help. Are you listed as an authorized contact on his account? I'll need your name.\nCaller: Yes, it should be Rachel Shaw.\nAgent: Let me check... Yes, Rachel Shaw is listed as an authorized contact. Can you confirm Daniel's date of birth for me?\nCaller: October 2nd, 1965.\nAgent: Thank you. Daniel is confirmed for tomorrow at 2:45 PM at Main Street with Dr. Okafor.\nCaller: Great, thanks Tom.\nAgent: You're welcome, see you tomorrow."
+}

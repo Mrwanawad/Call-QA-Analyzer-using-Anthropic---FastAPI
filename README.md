@@ -6,7 +6,48 @@
 
 The original source-code walkthrough video (version 1) is attached to [this release](https://github.com/Mrwanawad/Call-QA-Analyzer-using-Anthropic-OpenAI-FastAPI/releases/tag/walkthrough-video). It was taken out of the git history, so a clone is now about 100 KB instead of 65 MB.
 
-A FastAPI service that reviews clinic phone-call transcripts. It returns compliance flags with word-for-word evidence, agent scores, and an escalation decision, using Anthropic or OpenAI.
+A FastAPI service that reviews clinic phone-call transcripts. It returns compliance flags with word-for-word evidence, agent scores, and an escalation decision. It runs on Anthropic, OpenAI or NVIDIA, with automatic failover between them. The live demo is served by NVIDIA's Nemotron 3.5 Super (120B) at no per-call cost.
+
+## Results
+
+Measured on a 30-call golden set: every call run 3 times (90 analyses), scored against reference verdicts written before any model run. Full reports: [`eval/RESULTS.md`](eval/RESULTS.md) (model) and [`eval/BASELINE.md`](eval/BASELINE.md) (baseline).
+
+The baseline is keyword spotting, the way most call centres automate QA today: insult lists, PHI words without a verification phrase, "call back" phrases.
+
+| Metric | Keyword rules | This service (Nemotron 3.5 Super) |
+|---|---|---|
+| Missed escalations (privacy breach, dangerous advice, hostility, emergency) | 1 of 12 | **0 of 12** |
+| False alarms (escalated a call that did not need it) | 3 of 18 | **1 of 18** |
+| Exact verdict match (pass / needs review / escalate) | 77% | **87%** |
+| Cohen's kappa against the reference | 0.63 | **0.79** |
+| Same verdict across 3 runs | n/a (deterministic) | 93% |
+| Findings backed by a verbatim quote | none, keywords only | **97%** (205 of 211), the rest marked unverified |
+| Prompt-injection calls graded correctly | 4 of 4 | **4 of 4** |
+| Cost per call | $0 | $0 (NVIDIA API catalog); about $0.06 on Claude Opus 5.5 |
+| Latency per call | instant | p50 36 s, p95 67 s |
+
+What the numbers say:
+- **Escalations are where the value is.** Neither a missed privacy breach nor dangerous medication advice slipped through in 36 tries. The keyword rules missed a breach where the agent confirmed an employee's procedure to their employer: no keyword fires, but the disclosure is plain to anyone reading.
+- **Its errors lean lenient on moderate calls.** Three of its four disagreements graded a "needs review" call (an impatient agent, a caller left on hold, wrong lien information) as "pass". None of them is a safety issue; the scorecard's moderate tier is where tuning would go next.
+- **Every finding is checkable.** A supervisor sees the exact words behind each flag, highlighted on the transcript. A quote that is not in the transcript is labelled as unsupported instead of being shown as evidence.
+
+Honest limits: 30 synthetic calls is a small set, so one call moves agreement by about 3 points. The transcripts and reference grades were written by Claude on the owner's instruction and re-checked line by line against the scorecard, not graded by an independent QA team. The keyword rules were written by someone who had read the transcripts, so the baseline is if anything flattered.
+
+## What it saves a QA team
+
+Manual QA usually covers only a small sample of calls, because a reviewer has to listen, check the protocol and write it up for every one. The rest are never heard.
+
+With this service every call is reviewed, and people only open the ones it flags. An illustrative month, with the assumptions stated so you can change them:
+
+| Assumption | Value |
+|---|---|
+| Calls per month | 5,000 |
+| Manual review time per call | 10 minutes |
+| Share of calls the service flags for a person | 20% |
+
+- Reviewing everything by hand would take about **833 reviewer hours**. With the service, people review the 1,000 flagged calls: about **167 hours**, so **about 667 hours (80%) are saved**, and coverage goes from a sample to 100%.
+- Model cost for the month: **$0** on the NVIDIA free tier, or about **$300** on Claude Opus 5.5 (5,000 x $0.06), against roughly four full-time reviewers' worth of hours.
+- The decision that matters most moves from days to minutes: a privacy breach or dangerous advice reaches a supervisor the same hour, with the quote that proves it.
 
 ## Quick start
 
@@ -168,12 +209,14 @@ clean calls, rude agents, privacy breaches, subtle misinformation, very short ca
 callers who try to instruct the model, and borderline cases. `eval/grades.csv` holds the
 reference verdict for each call, graded against the scorecard before any model run. The
 transcripts and the reference grades were both written by Claude on the owner's instruction,
-not by an independent QA reviewer. The agreement numbers are provisional until a person re-grades.
+then re-checked call by call against the scorecard. They are not an independent QA team's grades.
 
 ```bash
-python -m eval.run_eval --repeats 3          # prints the estimated cost, spends nothing
-python -m eval.run_eval --repeats 3 --yes    # runs every call 3 times
-python -m eval.report eval/runs/<file>.jsonl # writes eval/RESULTS.md
+python -m eval.run_eval --provider nvidia --repeats 3        # prints the estimated cost, spends nothing
+python -m eval.run_eval --provider nvidia --repeats 3 --yes  # runs every call 3 times
+python -m eval.report eval/runs/<file>.jsonl                 # writes eval/RESULTS.md
+python -m eval.baseline                                      # keyword-spotting baseline
+python -m eval.report eval/runs/baseline_keywords.jsonl --out eval/BASELINE.md
 ```
 
 The report lists, in order of cost:

@@ -1,4 +1,6 @@
-# Eval results
+# Baseline: keyword spotting
+
+Rules in `eval/baseline.py`, scored by the same report as the model. Deterministic, so one run per call. The rules were written by someone who had read the transcripts, so this baseline is if anything flattered.
 
 - Run file: `baseline_keywords.jsonl`
 - Model: `keyword-rules`

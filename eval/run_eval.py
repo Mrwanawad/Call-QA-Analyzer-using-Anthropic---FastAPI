@@ -41,9 +41,13 @@ async def run(repeats: int, out_path: Path) -> None:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     started = time.perf_counter()
 
+    # Hold jobs back here, so the per-call deadline measures the call, not time spent queueing.
+    gate = asyncio.Semaphore(settings.max_concurrent_llm_calls)
+
     async def one(request: CallTranscriptRequest, run_index: int) -> dict:
         try:
-            result = await analyze_call(request)
+            async with gate:
+                result = await analyze_call(request)
             return {"call_id": request.call_id, "run": run_index, "ok": True, "result": result.model_dump(mode="json")}
         except Exception as exc:  # recorded, not hidden: errors count against the model in the report
             return {"call_id": request.call_id, "run": run_index, "ok": False, "error": to_public_error(exc).code}
@@ -63,23 +67,32 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--yes", action="store_true", help="confirm the spend and call the provider")
+    parser.add_argument(
+        "--provider",
+        help="pin one provider (anthropic, openai, nvidia). Failover is off during eval, so every "
+        "number in the report comes from one model.",
+    )
     args = parser.parse_args()
+    if args.provider:
+        settings.llm_provider_chain = args.provider
+    elif len(settings.provider_chain()) > 1:
+        sys.exit("LLM_PROVIDER_CHAIN has several providers. Pin one with --provider so results are not mixed.")
 
     provider = get_provider()
     calls = len(TRANSCRIPTS) * args.repeats
-    per_call = estimate_cost_usd(provider.model, EST_INPUT_TOKENS, EST_OUTPUT_TOKENS) or 0.0
+    per_call = estimate_cost_usd(provider.model, EST_INPUT_TOKENS, EST_OUTPUT_TOKENS, provider=provider.name) or 0.0
     print(
         f"Provider {provider.name} / {provider.model}: {len(TRANSCRIPTS)} transcripts x {args.repeats} runs = {calls} calls"
     )
     print(f"Estimated cost: ~${per_call * calls:.2f} (about ${per_call:.3f} per call)")
-    if settings.llm_provider == "fake":
+    if provider.name == "fake":
         print("LLM_PROVIDER=fake: results are placeholders, useful only to test the pipeline.")
     if not args.yes:
         print("Dry run. Re-run with --yes to spend.")
         sys.exit(0)
 
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    out = EVAL_DIR / "runs" / f"{stamp}_{provider.model}.jsonl"
+    out = EVAL_DIR / "runs" / f"{stamp}_{provider.model.replace('/', '_')}.jsonl"
     asyncio.run(run(args.repeats, out))
 
 

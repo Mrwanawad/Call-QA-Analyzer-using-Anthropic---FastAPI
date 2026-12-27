@@ -12,7 +12,7 @@ from __future__ import annotations
 import abc
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import ValidationError
 from tenacity import (
@@ -45,6 +45,9 @@ class LLMCall:
     output_tokens: int
     latency_ms: float = 0.0
     attempts: int = 1
+    providers_tried: list[str] = field(default_factory=list)
+    fallback_used: bool = False
+    providers_skipped: list[str] = field(default_factory=list)
 
 
 class LLMProvider(abc.ABC):

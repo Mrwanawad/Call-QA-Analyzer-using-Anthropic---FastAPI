@@ -97,6 +97,11 @@ class CallUsage(BaseModel):
     cost_usd: float | None = Field(description="Estimated from list prices; null if model unknown")
     latency_ms: float
     attempts: int
+    providers_tried: list[str] = Field(default_factory=list, description="Providers called, in order")
+    fallback_used: bool = Field(default=False, description="True when a backup provider served the call")
+    providers_skipped: list[str] = Field(
+        default_factory=list, description="Providers ahead in the chain that were unavailable (e.g. no key)"
+    )
 
 
 class CallAnalysisResponse(BaseModel):

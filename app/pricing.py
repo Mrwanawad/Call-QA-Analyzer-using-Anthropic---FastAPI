@@ -20,7 +20,13 @@ PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
 }
 
 
-def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
+# Providers billed per account rather than per token (NVIDIA API catalog free credits).
+FREE_PROVIDERS = {"nvidia", "fake"}
+
+
+def estimate_cost_usd(model: str, input_tokens: int, output_tokens: int, provider: str | None = None) -> float | None:
+    if provider in FREE_PROVIDERS:
+        return 0.0
     prices = PRICES_PER_MTOK.get(model)
     if prices is None:
         # Providers sometimes echo a dated snapshot id; match on prefix.

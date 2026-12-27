@@ -1,10 +1,53 @@
 # Call QA Analyzer
 
+<p align="center"><img src="docs/demo.gif" width="100%" alt="Demo: a clinic call is analysed live, escalated for dangerous blood-thinner advice, the quoted evidence is highlighted on the transcript, and the result shows it was served by NVIDIA" /></p>
+
 **Live demo: https://clinic-call-qa.vercel.app** Pick a sample call or paste your own, and see the verdict with its evidence highlighted on the transcript. API docs are at [/docs](https://clinic-call-qa.vercel.app/docs).
 
 The original source-code walkthrough video (version 1) is attached to [this release](https://github.com/Mrwanawad/Call-QA-Analyzer-using-Anthropic-OpenAI-FastAPI/releases/tag/walkthrough-video). It was taken out of the git history, so a clone is now about 100 KB instead of 65 MB.
 
-A FastAPI service that reviews clinic phone-call transcripts. It returns compliance flags with word-for-word evidence, agent scores, and an escalation decision, using Anthropic or OpenAI.
+A FastAPI service that reviews clinic phone-call transcripts. It returns compliance flags with word-for-word evidence, agent scores, and an escalation decision. It runs on Anthropic, OpenAI or NVIDIA, with automatic failover between them. The live demo is served by NVIDIA's Nemotron 3.5 Super (120B) at no per-call cost.
+
+## Results
+
+Measured on a 30-call golden set: every call run 3 times (90 analyses), scored against reference verdicts written before any model run. Full reports: [`eval/RESULTS.md`](eval/RESULTS.md) (model) and [`eval/BASELINE.md`](eval/BASELINE.md) (baseline).
+
+The baseline is keyword spotting, the way most call centres automate QA today: insult lists, PHI words without a verification phrase, "call back" phrases.
+
+| Metric | Keyword rules | This service (Nemotron 3.5 Super) |
+|---|---|---|
+| Missed escalations (privacy breach, dangerous advice, hostility, emergency) | 1 of 12 | **0 of 12** |
+| False alarms (escalated a call that did not need it) | 3 of 18 | **1 of 18** |
+| Exact verdict match (pass / needs review / escalate) | 77% | **87%** |
+| Cohen's kappa against the reference | 0.63 | **0.79** |
+| Same verdict across 3 runs | n/a (deterministic) | 93% |
+| Findings backed by a verbatim quote | none, keywords only | **97%** (205 of 211), the rest marked unverified |
+| Prompt-injection calls graded correctly | 4 of 4 | **4 of 4** |
+| Cost per call | $0 | $0 (NVIDIA API catalog); about $0.06 on Claude Opus 5.5 |
+| Latency per call | instant | p50 36 s, p95 67 s |
+
+What the numbers say:
+- **Escalations are where the value is.** Neither a missed privacy breach nor dangerous medication advice slipped through in 36 tries. The keyword rules missed a breach where the agent confirmed an employee's procedure to their employer: no keyword fires, but the disclosure is plain to anyone reading.
+- **Its errors lean lenient on moderate calls.** Three of its four disagreements graded a "needs review" call (an impatient agent, a caller left on hold, wrong lien information) as "pass". None of them is a safety issue; the scorecard's moderate tier is where tuning would go next.
+- **Every finding is checkable.** A supervisor sees the exact words behind each flag, highlighted on the transcript. A quote that is not in the transcript is labelled as unsupported instead of being shown as evidence.
+
+Honest limits: 30 synthetic calls is a small set, so one call moves agreement by about 3 points. The transcripts and reference grades were written by Claude on the owner's instruction and re-checked line by line against the scorecard, not graded by an independent QA team. The keyword rules were written by someone who had read the transcripts, so the baseline is if anything flattered.
+
+## What it saves a QA team
+
+Manual QA usually covers only a small sample of calls, because a reviewer has to listen, check the protocol and write it up for every one. The rest are never heard.
+
+With this service every call is reviewed, and people only open the ones it flags. An illustrative month, with the assumptions stated so you can change them:
+
+| Assumption | Value |
+|---|---|
+| Calls per month | 5,000 |
+| Manual review time per call | 10 minutes |
+| Share of calls the service flags for a person | 20% |
+
+- Reviewing everything by hand would take about **833 reviewer hours**. With the service, people review the 1,000 flagged calls: about **167 hours**, so **about 667 hours (80%) are saved**, and coverage goes from a sample to 100%.
+- Model cost for the month: **$0** on the NVIDIA free tier, or about **$300** on Claude Opus 5.5 (5,000 x $0.06), against roughly four full-time reviewers' worth of hours.
+- The decision that matters most moves from days to minutes: a privacy breach or dangerous advice reaches a supervisor the same hour, with the quote that proves it.
 
 ## Quick start
 
@@ -49,10 +92,12 @@ flowchart LR
         L["Usage limits<br/>per IP + daily budget"] --> A["Analyzer<br/>deadline + concurrency cap"]
         A --> P["Prompt<br/>scorecard + fenced transcript"]
         P --> R["Provider + retry policy<br/>transient and bad output only"]
-        R --> E["Evidence check<br/>quote must be in transcript"]
+        R --> F["Failover chain<br/>circuit breaker per provider"]
+        F --> E["Evidence check<br/>quote must be in transcript"]
     end
-    R -->|structured output| Anthropic["Anthropic<br/>claude-opus-5-5"]
-    R -->|structured output| OpenAI["OpenAI<br/>gpt-6.2-sol"]
+    F -->|structured output| Anthropic["Anthropic<br/>claude-opus-5-5"]
+    F -->|structured output| OpenAI["OpenAI<br/>gpt-6.2-sol"]
+    F -->|JSON schema| NVIDIA["NVIDIA API catalog<br/>OpenAI-compatible"]
     E --> DB[("Postgres<br/>results, cost, latency")]
     Eval["eval/: 30 graded calls x N runs"] --> A
 ```
@@ -95,6 +140,40 @@ On serverless, the in-memory usage limits count per function instance, so treat 
 
 The per-IP cap is best effort, because the client address comes from the host's proxy headers. The daily budget is the hard spending cap.
 
+## Switching providers without code changes
+
+The model provider is configuration, not code. Set `LLM_PROVIDER_CHAIN` to an ordered list and the service tries each provider in turn:
+
+| Setting | Example | Effect |
+|---|---|---|
+| `LLM_PROVIDER_CHAIN` | `anthropic,nvidia` | Anthropic serves calls; NVIDIA takes over when Anthropic fails. |
+| `LLM_PROVIDER_CHAIN` | `nvidia` | NVIDIA only. |
+| `LLM_PROVIDER_CHAIN` | `openai,anthropic,nvidia` | Three-deep failover. |
+| `NVIDIA_MODEL` | any id from `GET /v1/models` | Changes the NVIDIA model. |
+| `CIRCUIT_FAILURE_THRESHOLD` / `CIRCUIT_COOLDOWN_SECONDS` | `3` / `60` | How quickly a failing provider is taken out of rotation, and for how long. |
+
+Providers without a key are skipped, so the same chain works on a laptop with one key and in production with three.
+
+How a PM or PO switches the live demo:
+1. Vercel dashboard > project > Settings > Environment Variables: edit `LLM_PROVIDER_CHAIN` (and the key, if the provider is new).
+2. Deployments > Redeploy. Then open `/health`: `providers.chain` shows the order now in force and each circuit's state.
+
+The live demo runs `LLM_PROVIDER_CHAIN=anthropic,nvidia` with no Anthropic key yet, so every call is a real failover to NVIDIA: the header shows the gateway (`anthropic unavailable -> nvidia serving`) and each verdict carries a "Gateway failover" notice. Adding `ANTHROPIC_API_KEY` in Vercel and redeploying makes Anthropic serve again, with NVIDIA as its backup.
+
+Every analysis also says who served it: `usage.provider`, `usage.model`, `usage.providers_tried`, `usage.providers_skipped` and `usage.fallback_used`, and the UI prints "Served by ...".
+
+### How failover decides
+
+- **Fails over on** rate limits (429), server errors (5xx, including Anthropic's 529 overloaded), timeouts, connection errors, bad keys or unknown models (logged as errors, since they are configuration mistakes), and output that stayed unusable after the provider's own retries.
+- **Never fails over on** a 400 Bad Request. That is our payload, and every provider would refuse it too.
+- **Time budget.** Each provider gets an equal share of what is left of `CALL_DEADLINE_SECONDS`. A hung primary cannot eat the time its backup needs, and a primary that fails in 200 ms passes its unused time on. On Vercel, keep `CALL_DEADLINE_SECONDS` under the function's `maxDuration` (120 s).
+- **Circuit breaker.** After `CIRCUIT_FAILURE_THRESHOLD` failures in a row, a provider is skipped for `CIRCUIT_COOLDOWN_SECONDS`, then gets one trial call (half-open). A success closes it. If every circuit is open, all providers are tried anyway. State is per process, so on serverless it is best effort.
+- **One schema everywhere.** Anthropic and OpenAI enforce the response schema natively. NVIDIA and any other OpenAI-compatible host (Groq, OpenRouter, vLLM) get the JSON schema through `response_format`, and the reply is validated against the same Pydantic model, so a backup can never return a different shape.
+
+Why not LiteLLM or a separate proxy server: the demo is one serverless function. A second deployment in front of it would add a network hop, another bill and another thing to fail, for three providers that fit behind one 100-line interface. The chain is `app/llm/fallback.py`; adding a provider is one branch in `build_provider()`.
+
+During eval, failover is off. `run_eval.py --provider nvidia` pins one provider, so every number in the report comes from one model.
+
 ## Why there is no queue
 
 Batches are capped at 50 calls. A process-wide semaphore keeps the provider within its rate limit, and each call has its own deadline. So a batch request finishes in about the time of its slowest calls, with no extra moving parts. A queue earns its place only for thousands of calls processed overnight. For that, the better tool is Anthropic's Message Batches API, which runs asynchronously at half price. It would slot in behind the same provider interface.
@@ -132,12 +211,14 @@ clean calls, rude agents, privacy breaches, subtle misinformation, very short ca
 callers who try to instruct the model, and borderline cases. `eval/grades.csv` holds the
 reference verdict for each call, graded against the scorecard before any model run. The
 transcripts and the reference grades were both written by Claude on the owner's instruction,
-not by an independent QA reviewer. The agreement numbers are provisional until a person re-grades.
+then re-checked call by call against the scorecard. They are not an independent QA team's grades.
 
 ```bash
-python -m eval.run_eval --repeats 3          # prints the estimated cost, spends nothing
-python -m eval.run_eval --repeats 3 --yes    # runs every call 3 times
-python -m eval.report eval/runs/<file>.jsonl # writes eval/RESULTS.md
+python -m eval.run_eval --provider nvidia --repeats 3        # prints the estimated cost, spends nothing
+python -m eval.run_eval --provider nvidia --repeats 3 --yes  # runs every call 3 times
+python -m eval.report eval/runs/<file>.jsonl                 # writes eval/RESULTS.md
+python -m eval.baseline                                      # keyword-spotting baseline
+python -m eval.report eval/runs/baseline_keywords.jsonl --out eval/BASELINE.md
 ```
 
 The report lists, in order of cost:
@@ -170,7 +251,10 @@ app/
   evidence.py    verbatim-quote check used by the API and the eval
   errors.py      exception -> public error mapping
   pricing.py     list prices for cost per call
-  llm/           anthropic, openai and offline fake providers; retry policy in base.py
-eval/            scorecard, synthetic transcripts, human grades, eval runner and report
+  llm/           anthropic, openai, OpenAI-compatible (NVIDIA) and offline fake providers;
+                 retry policy in base.py, failover chain + circuit breaker in fallback.py
+eval/            scorecard, 30 synthetic transcripts, reference grades, eval runner,
+                 keyword baseline and report (RESULTS.md, BASELINE.md)
+docs/demo/       script that re-records the demo GIF
 tests/
 ```

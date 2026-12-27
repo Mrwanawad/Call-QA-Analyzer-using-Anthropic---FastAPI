@@ -27,3 +27,4 @@ eval/runs/
 .pytest_cache/
 
 .vercel
+docs/demo/build/

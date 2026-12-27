@@ -19,6 +19,21 @@ class Settings(BaseSettings):
     # none | minimal | low | medium | high
     openai_reasoning_effort: str = "medium"
 
+    # NVIDIA API catalog (build.nvidia.com), OpenAI-compatible Chat Completions.
+    nvidia_api_key: str = ""
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+    nvidia_model: str = ""
+    # json_schema | json_object | none (how structured output is requested)
+    nvidia_json_mode: str = "json_schema"
+    # on | off. Reasoning models think for minutes on NVIDIA's free tier; off answers in seconds.
+    nvidia_thinking: str = "off"
+
+    # Ordered failover chain, e.g. "anthropic,nvidia". Empty = just LLM_PROVIDER.
+    # Providers without a key are skipped, so one setting works in every environment.
+    llm_provider_chain: str = ""
+    circuit_failure_threshold: int = 3  # failures in a row before a provider is skipped
+    circuit_cooldown_seconds: float = 60.0  # how long it is skipped before one trial call
+
     max_output_tokens: int = 16000
     llm_timeout_seconds: float = 90.0  # per attempt, enforced by the SDK client
     call_deadline_seconds: float = 240.0  # hard cap per call, across all attempts and queueing
@@ -38,6 +53,10 @@ class Settings(BaseSettings):
     daily_call_budget: int = 0  # 0 = disabled; max LLM analyses per UTC day across all users
 
     log_level: str = "INFO"
+
+    def provider_chain(self) -> list[str]:
+        names = self.llm_provider_chain or self.llm_provider
+        return [n.strip().lower() for n in names.split(",") if n.strip()]
 
 
 settings = Settings()

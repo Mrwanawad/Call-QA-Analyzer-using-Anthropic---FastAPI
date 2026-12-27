@@ -14,7 +14,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from app import db
-from app.analyzer import analyze_call
+from app.analyzer import analyze_call, provider_status
 from app.config import settings
 from app.errors import to_public_error
 from app.limits import LimitExceeded, limiter
@@ -219,4 +219,7 @@ async def limits() -> dict:
 
 @app.get("/health")
 async def health_check() -> dict:
-    return {"status": "ok", "provider": settings.llm_provider, "database": db.enabled()}
+    providers = provider_status()
+    chain = providers["chain"]
+    first = chain[0]["provider"] if chain and isinstance(chain[0], dict) else (chain[0] if chain else None)
+    return {"status": "ok", "provider": first, "providers": providers, "database": db.enabled()}

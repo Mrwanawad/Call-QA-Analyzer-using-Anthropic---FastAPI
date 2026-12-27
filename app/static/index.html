@@ -335,7 +335,7 @@ function renderResult(r) {
       <div class="scores">${score("Professionalism", p.professionalism_score)}${score("Accuracy", p.accuracy_score)}${score("Resolution", p.resolution_score)}</div>
       <div class="notes"><div><b>Strengths</b>${list(p.strengths)}</div><div><b>To improve</b>${list(p.improvements)}</div></div>
     </div>
-    <div class="usage"><span>Model <b>${esc(u.model)}</b></span><span>Time <b>${(u.latency_ms / 1000).toFixed(1)} s</b></span><span>Cost <b>${u.cost_usd == null ? "n/a" : "$" + u.cost_usd.toFixed(4)}</b></span><span>Tokens <b>${u.input_tokens} in, ${u.output_tokens} out</b></span></div>`;
+    <div class="usage"><span>Served by <b>${esc(u.provider)} / ${esc(u.model)}</b>${u.fallback_used ? ` (fallback after ${esc(u.providers_tried.slice(0, -1).join(", "))})` : ""}</span><span>Time <b>${(u.latency_ms / 1000).toFixed(1)} s</b></span><span>Cost <b>${u.cost_usd == null ? "n/a" : "$" + u.cost_usd.toFixed(4)}</b></span><span>Tokens <b>${u.input_tokens} in, ${u.output_tokens} out</b></span></div>`;
   linkFindings();
 }
 

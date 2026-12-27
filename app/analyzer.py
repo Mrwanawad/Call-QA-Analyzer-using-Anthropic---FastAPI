@@ -22,10 +22,8 @@ from app.prompts import build_system_prompt, build_user_prompt
 logger = logging.getLogger(__name__)
 
 
-@lru_cache(maxsize=1)
-def get_provider() -> LLMProvider:
-    """Build the configured provider once per process; its SDK client pools connections."""
-    name = settings.llm_provider.lower()
+def build_provider(name: str) -> LLMProvider:
+    """One provider by name. Raises LLMNotConfigured if its key is missing."""
     if name == "anthropic":
         if not settings.anthropic_api_key:
             raise LLMNotConfigured("ANTHROPIC_API_KEY is not set")
@@ -38,11 +36,58 @@ def get_provider() -> LLMProvider:
         from app.llm.openai_provider import OpenAIProvider
 
         return OpenAIProvider()
+    if name == "nvidia":
+        if not settings.nvidia_api_key or not settings.nvidia_model:
+            raise LLMNotConfigured("NVIDIA_API_KEY and NVIDIA_MODEL must both be set")
+        from app.llm.openai_compat_provider import OpenAICompatibleProvider
+
+        return OpenAICompatibleProvider(
+            "nvidia",
+            settings.nvidia_base_url,
+            settings.nvidia_api_key,
+            settings.nvidia_model,
+            settings.nvidia_json_mode,
+        )
     if name == "fake":
         from app.llm.fake_provider import FakeProvider
 
         return FakeProvider()
-    raise LLMNotConfigured(f"Unknown LLM_PROVIDER '{settings.llm_provider}'. Use anthropic, openai or fake.")
+    raise LLMNotConfigured(f"Unknown provider '{name}'. Use anthropic, openai, nvidia or fake.")
+
+
+@lru_cache(maxsize=1)
+def get_provider() -> LLMProvider:
+    """Build the configured provider (or failover chain) once per process; SDK clients pool connections."""
+    names = settings.provider_chain()
+    if len(names) == 1:
+        return build_provider(names[0])
+
+    providers: list[LLMProvider] = []
+    for name in names:
+        try:
+            providers.append(build_provider(name))
+        except LLMNotConfigured as exc:
+            logger.warning("Skipping provider %s in LLM_PROVIDER_CHAIN: %s", name, exc)
+    if not providers:
+        raise LLMNotConfigured(f"No provider in LLM_PROVIDER_CHAIN={settings.llm_provider_chain} has a key")
+    if len(providers) == 1:
+        return providers[0]
+    from app.llm.fallback import FallbackProvider
+
+    return FallbackProvider(providers)
+
+
+def provider_status() -> dict:
+    """What /health reports, so whoever changed the settings can see the switch took effect."""
+    try:
+        provider = get_provider()
+    except LLMNotConfigured as exc:
+        return {"configured": False, "chain": settings.provider_chain(), "detail": str(exc)}
+    from app.llm.fallback import FallbackProvider
+
+    if isinstance(provider, FallbackProvider):
+        return {"configured": True, "chain": provider.status()}
+    return {"configured": True, "chain": [{"provider": provider.name, "model": provider.model, "circuit": "closed"}]}
 
 
 _semaphore: asyncio.Semaphore | None = None
@@ -83,9 +128,11 @@ def build_response(request: CallTranscriptRequest, call: LLMCall) -> CallAnalysi
             model=call.model,
             input_tokens=call.input_tokens,
             output_tokens=call.output_tokens,
-            cost_usd=estimate_cost_usd(call.model, call.input_tokens, call.output_tokens),
+            cost_usd=estimate_cost_usd(call.model, call.input_tokens, call.output_tokens, provider=call.provider),
             latency_ms=round(call.latency_ms, 1),
             attempts=call.attempts,
+            providers_tried=call.providers_tried or [call.provider],
+            fallback_used=call.fallback_used,
         ),
     )
 
@@ -108,7 +155,7 @@ async def analyze_call(request: CallTranscriptRequest) -> CallAnalysisResponse:
     unverified = sum(not f.excerpt_verified for f in result.compliance_flags)
     logger.info(
         "call=%s assessment=%s escalate=%s flags=%d unverified_excerpts=%d "
-        "in=%d out=%d cost=$%s latency=%.0fms attempts=%d model=%s",
+        "in=%d out=%d cost=$%s latency=%.0fms attempts=%d provider=%s model=%s fallback=%s",
         request.call_id,
         result.overall_assessment.value,
         result.escalation_required,
@@ -119,6 +166,8 @@ async def analyze_call(request: CallTranscriptRequest) -> CallAnalysisResponse:
         result.usage.cost_usd,
         call.latency_ms,
         call.attempts,
+        call.provider,
         call.model,
+        call.fallback_used,
     )
     return result

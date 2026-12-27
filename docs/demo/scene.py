@@ -1,7 +1,7 @@
 """Demo GIF scene for the README (demo-gif skill pipeline). Records the live demo.
 
-    python docs/demo/scene.py
-    python ~/.claude/skills/demo-gif/scripts/compose.py docs/demo/build --out docs/demo.gif
+python docs/demo/scene.py
+python ~/.claude/skills/demo-gif/scripts/compose.py docs/demo/build --out docs/demo.gif
 """
 
 import os

@@ -1,5 +1,7 @@
 # Call QA Analyzer
 
+<p align="center"><img src="docs/demo.gif" width="100%" alt="Demo: a clinic call is analysed live, escalated for dangerous blood-thinner advice, the quoted evidence is highlighted on the transcript, and the result shows it was served by NVIDIA" /></p>
+
 **Live demo: https://clinic-call-qa.vercel.app** Pick a sample call or paste your own, and see the verdict with its evidence highlighted on the transcript. API docs are at [/docs](https://clinic-call-qa.vercel.app/docs).
 
 The original source-code walkthrough video (version 1) is attached to [this release](https://github.com/Mrwanawad/Call-QA-Analyzer-using-Anthropic-OpenAI-FastAPI/releases/tag/walkthrough-video). It was taken out of the git history, so a clone is now about 100 KB instead of 65 MB.

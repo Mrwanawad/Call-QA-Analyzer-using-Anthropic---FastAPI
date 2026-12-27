@@ -221,5 +221,7 @@ async def limits() -> dict:
 async def health_check() -> dict:
     providers = provider_status()
     chain = providers["chain"]
-    first = chain[0]["provider"] if chain and isinstance(chain[0], dict) else (chain[0] if chain else None)
-    return {"status": "ok", "provider": first, "providers": providers, "database": db.enabled()}
+    # "provider" = the one serving calls now: the first in the chain that is not unavailable.
+    live = [c for c in chain if isinstance(c, dict) and c.get("circuit") != "unavailable"]
+    serving = live[0]["provider"] if live else (chain[0] if chain and isinstance(chain[0], str) else None)
+    return {"status": "ok", "provider": serving, "providers": providers, "database": db.enabled()}

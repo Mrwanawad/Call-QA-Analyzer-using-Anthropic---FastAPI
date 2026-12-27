@@ -32,10 +32,9 @@ async def scene(d: Director):
     await d.hold(1.8)
     await d.clear_arrow()
     await d.unfocus()
-    await d.caption("Served by NVIDIA, with provider failover", step=4)
-    await p.locator(".usage").scroll_into_view_if_needed()
-    await d.spotlight(p.locator(".usage"))
-    await d.hold(1.8)
+    await d.caption("Primary down: the gateway fell back to NVIDIA", step=4)
+    await d.spotlight(p.locator(".failover"))
+    await d.hold(2.2)
     await d.clear_spotlight()
 
 

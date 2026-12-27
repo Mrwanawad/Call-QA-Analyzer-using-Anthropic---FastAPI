@@ -9,6 +9,8 @@ os.environ["LLM_PROVIDER"] = "fake"
 os.environ["ANTHROPIC_API_KEY"] = "test-key-not-real"
 os.environ["OPENAI_API_KEY"] = "test-key-not-real"
 os.environ["DATABASE_URL"] = ""
+os.environ["LLM_PROVIDER_CHAIN"] = ""
+os.environ["NVIDIA_API_KEY"] = ""
 
 import asyncio  # noqa: E402
 

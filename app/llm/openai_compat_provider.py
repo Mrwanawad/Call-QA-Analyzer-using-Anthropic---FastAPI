@@ -94,7 +94,7 @@ class OpenAICompatibleProvider(LLMProvider):
         return LLMCall(
             analysis=analysis,
             provider=self.name,
-            model=response.model or self.model,
+            model=self.model,  # hosts may echo an internal id (e.g. "private/..."); report the configured one
             input_tokens=usage.prompt_tokens if usage else 0,
             output_tokens=usage.completion_tokens if usage else 0,
         )

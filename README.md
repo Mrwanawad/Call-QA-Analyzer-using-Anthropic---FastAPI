@@ -4,7 +4,7 @@
 
 **Live demo: https://clinic-call-qa.vercel.app** Pick a sample call or paste your own, and see the verdict with its evidence highlighted on the transcript. API docs are at [/docs](https://clinic-call-qa.vercel.app/docs).
 
-The original source-code walkthrough video (version 1) is attached to [this release](https://github.com/Mrwanawad/Call-QA-Analyzer-using-Anthropic-OpenAI-FastAPI/releases/tag/walkthrough-video). It was taken out of the git history, so a clone is now about 100 KB instead of 65 MB.
+The original source-code walkthrough video (version 1) is attached to [this release](https://github.com/Mrwanawad/Call-QA-Analyzer-using-FastAPI-Anthropic-OpenAI-NVIDIA/releases/tag/walkthrough-video). It was taken out of the git history, so a clone is now about 100 KB instead of 65 MB.
 
 A FastAPI service that reviews clinic phone-call transcripts. It returns compliance flags with word-for-word evidence, agent scores, and an escalation decision. It runs on Anthropic, OpenAI or NVIDIA, with automatic failover between them. The live demo is served by NVIDIA's Nemotron 3.5 Super (120B) at no per-call cost.
 
@@ -54,8 +54,8 @@ With this service every call is reviewed, and people only open the ones it flags
 Requires Python 3.12+.
 
 ```bash
-git clone https://github.com/Mrwanawad/Call-QA-Analyzer-using-Anthropic-OpenAI-FastAPI.git
-cd Call-QA-Analyzer-using-Anthropic-OpenAI-FastAPI
+git clone https://github.com/Mrwanawad/Call-QA-Analyzer-using-FastAPI-Anthropic-OpenAI-NVIDIA.git
+cd Call-QA-Analyzer-using-FastAPI-Anthropic-OpenAI-NVIDIA
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

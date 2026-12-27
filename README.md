@@ -49,10 +49,12 @@ flowchart LR
         L["Usage limits<br/>per IP + daily budget"] --> A["Analyzer<br/>deadline + concurrency cap"]
         A --> P["Prompt<br/>scorecard + fenced transcript"]
         P --> R["Provider + retry policy<br/>transient and bad output only"]
-        R --> E["Evidence check<br/>quote must be in transcript"]
+        R --> F["Failover chain<br/>circuit breaker per provider"]
+        F --> E["Evidence check<br/>quote must be in transcript"]
     end
-    R -->|structured output| Anthropic["Anthropic<br/>claude-opus-5-5"]
-    R -->|structured output| OpenAI["OpenAI<br/>gpt-6.2-sol"]
+    F -->|structured output| Anthropic["Anthropic<br/>claude-opus-5-5"]
+    F -->|structured output| OpenAI["OpenAI<br/>gpt-6.2-sol"]
+    F -->|JSON schema| NVIDIA["NVIDIA API catalog<br/>OpenAI-compatible"]
     E --> DB[("Postgres<br/>results, cost, latency")]
     Eval["eval/: 30 graded calls x N runs"] --> A
 ```
@@ -94,6 +96,38 @@ On serverless, the in-memory usage limits count per function instance, so treat 
 | `ADMIN_TOKEN` | a long random string | Required as `Authorization: Bearer ...` to read stored results (`GET /analyses`). If unset, those endpoints are off. |
 
 The per-IP cap is best effort, because the client address comes from the host's proxy headers. The daily budget is the hard spending cap.
+
+## Switching providers without code changes
+
+The model provider is configuration, not code. Set `LLM_PROVIDER_CHAIN` to an ordered list and the service tries each provider in turn:
+
+| Setting | Example | Effect |
+|---|---|---|
+| `LLM_PROVIDER_CHAIN` | `anthropic,nvidia` | Anthropic serves calls; NVIDIA takes over when Anthropic fails. |
+| `LLM_PROVIDER_CHAIN` | `nvidia` | NVIDIA only (the live demo). |
+| `LLM_PROVIDER_CHAIN` | `openai,anthropic,nvidia` | Three-deep failover. |
+| `NVIDIA_MODEL` | any id from `GET /v1/models` | Changes the NVIDIA model. |
+| `CIRCUIT_FAILURE_THRESHOLD` / `CIRCUIT_COOLDOWN_SECONDS` | `3` / `60` | How quickly a failing provider is taken out of rotation, and for how long. |
+
+Providers without a key are skipped, so the same chain works on a laptop with one key and in production with three.
+
+How a PM or PO switches the live demo:
+1. Vercel dashboard > project > Settings > Environment Variables: edit `LLM_PROVIDER_CHAIN` (and the key, if the provider is new).
+2. Deployments > Redeploy. Then open `/health`: `providers.chain` shows the order now in force and each circuit's state.
+
+Every analysis also says who served it: `usage.provider`, `usage.model`, `usage.providers_tried` and `usage.fallback_used`, and the UI prints "Served by ...".
+
+### How failover decides
+
+- **Fails over on** rate limits (429), server errors (5xx, including Anthropic's 529 overloaded), timeouts, connection errors, bad keys or unknown models (logged as errors, since they are configuration mistakes), and output that stayed unusable after the provider's own retries.
+- **Never fails over on** a 400 Bad Request. That is our payload, and every provider would refuse it too.
+- **Time budget.** Each provider gets an equal share of what is left of `CALL_DEADLINE_SECONDS`. A hung primary cannot eat the time its backup needs, and a primary that fails in 200 ms passes its unused time on. On Vercel, keep `CALL_DEADLINE_SECONDS` under the function's `maxDuration` (120 s).
+- **Circuit breaker.** After `CIRCUIT_FAILURE_THRESHOLD` failures in a row, a provider is skipped for `CIRCUIT_COOLDOWN_SECONDS`, then gets one trial call (half-open). A success closes it. If every circuit is open, all providers are tried anyway. State is per process, so on serverless it is best effort.
+- **One schema everywhere.** Anthropic and OpenAI enforce the response schema natively. NVIDIA and any other OpenAI-compatible host (Groq, OpenRouter, vLLM) get the JSON schema through `response_format`, and the reply is validated against the same Pydantic model, so a backup can never return a different shape.
+
+Why not LiteLLM or a separate proxy server: the demo is one serverless function. A second deployment in front of it would add a network hop, another bill and another thing to fail, for three providers that fit behind one 100-line interface. The chain is `app/llm/fallback.py`; adding a provider is one branch in `build_provider()`.
+
+During eval, failover is off. `run_eval.py --provider nvidia` pins one provider, so every number in the report comes from one model.
 
 ## Why there is no queue
 

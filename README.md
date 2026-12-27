@@ -249,7 +249,10 @@ app/
   evidence.py    verbatim-quote check used by the API and the eval
   errors.py      exception -> public error mapping
   pricing.py     list prices for cost per call
-  llm/           anthropic, openai and offline fake providers; retry policy in base.py
-eval/            scorecard, synthetic transcripts, human grades, eval runner and report
+  llm/           anthropic, openai, OpenAI-compatible (NVIDIA) and offline fake providers;
+                 retry policy in base.py, failover chain + circuit breaker in fallback.py
+eval/            scorecard, 30 synthetic transcripts, reference grades, eval runner,
+                 keyword baseline and report (RESULTS.md, BASELINE.md)
+docs/demo/       script that re-records the demo GIF
 tests/
 ```

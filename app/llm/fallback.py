@@ -71,10 +71,13 @@ class Circuit:
 class FallbackProvider(LLMProvider):
     name = "chain"
 
-    def __init__(self, providers: list[LLMProvider]) -> None:
+    def __init__(self, providers: list[LLMProvider], skipped: dict[str, str] | None = None) -> None:
         if not providers:
             raise ValueError("a fallback chain needs at least one provider")
         self.providers = providers
+        # Providers named in the chain but not usable at all (e.g. no API key), with the reason.
+        # Listed before the live ones because the chain order put them first.
+        self.skipped = skipped or {}
         self.model = providers[0].model
         self.circuits = {p.name: Circuit() for p in providers}
 
@@ -111,7 +114,8 @@ class FallbackProvider(LLMProvider):
                 continue
             self.circuits[provider.name].record_success()
             call.providers_tried = tried
-            call.fallback_used = len(tried) > 1 or provider is not self.providers[0]
+            call.providers_skipped = list(self.skipped)
+            call.fallback_used = len(tried) > 1 or provider is not self.providers[0] or bool(self.skipped)
             call.latency_ms = (time.monotonic() - start) * 1000
             return call
 
@@ -119,4 +123,8 @@ class FallbackProvider(LLMProvider):
         raise last_exc
 
     def status(self) -> list[dict]:
-        return [{"provider": p.name, "model": p.model, "circuit": self.circuits[p.name].state} for p in self.providers]
+        skipped = [
+            {"provider": n, "model": None, "circuit": "unavailable", "reason": r} for n, r in self.skipped.items()
+        ]
+        live = [{"provider": p.name, "model": p.model, "circuit": self.circuits[p.name].state} for p in self.providers]
+        return skipped + live

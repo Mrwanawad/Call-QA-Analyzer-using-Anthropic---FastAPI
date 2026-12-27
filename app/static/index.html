@@ -50,6 +50,12 @@
     letter-spacing: -0.01em;
   }
   .lede { margin: 6px 0 0; color: var(--ink-soft); max-width: 60ch; }
+  .gateway { margin: 10px 0 0; font-size: 16px; color: var(--ink-soft); }
+  .gateway b { color: var(--ink); }
+  .gateway .down { color: var(--escalate); font-weight: 700; }
+  .gateway .live { color: var(--pass); font-weight: 700; }
+  .failover { border-left: 4px solid var(--review); padding: 10px 14px; background: var(--paper); font-size: 16px; margin-bottom: 14px; }
+  .failover b { color: var(--review); }
   .header-links { font-weight: 700; font-size: 16px; display: flex; gap: 20px; }
 
   main {
@@ -182,6 +188,7 @@
   <div>
     <h1>Call QA Analyzer</h1>
     <p class="lede">Choose a call or paste one. It gets a verdict, and each finding is marked on the transcript with the exact words behind it.</p>
+    <p class="gateway" id="gateway" aria-live="polite"></p>
   </div>
   <nav class="header-links" aria-label="Project links">
     <a href="/docs">API docs</a>
@@ -314,7 +321,11 @@ function renderResult(r) {
   const score = (label, v) => `<div class="score"><b>${label}</b><div class="bar" role="img" aria-label="${label} ${Math.round(v * 100)} percent"><span style="width:${Math.round(v * 100)}%"></span></div><span>${v.toFixed(2)}</span></div>`;
   const list = (xs) => xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="hint">None noted.</p>`;
   const u = r.usage;
+  const skipped = u.providers_skipped || [];
+  const failedLive = (u.providers_tried || []).slice(0, -1);
+  const down = [...skipped, ...failedLive];
   $("result").innerHTML = `
+    ${u.fallback_used ? `<div class="failover" role="status"><b>Gateway failover.</b> Primary provider ${esc(down.join(", ") || "unavailable")} ${skipped.length && !failedLive.length ? "is not available" : "failed"}, so this call was served by the backup: <b>${esc(u.provider)}</b>.</div>` : ""}
     <div class="verdict" data-v="${r.overall_assessment}">
       <p class="verdict-word">${VERDICT[r.overall_assessment]}</p>
       ${r.escalation_required ? `<p class="escalation">Supervisor review needed: ${esc(r.escalation_reason || "")}</p>` : ""}
@@ -335,7 +346,7 @@ function renderResult(r) {
       <div class="scores">${score("Professionalism", p.professionalism_score)}${score("Accuracy", p.accuracy_score)}${score("Resolution", p.resolution_score)}</div>
       <div class="notes"><div><b>Strengths</b>${list(p.strengths)}</div><div><b>To improve</b>${list(p.improvements)}</div></div>
     </div>
-    <div class="usage"><span>Served by <b>${esc(u.provider)} / ${esc(u.model)}</b>${u.fallback_used ? ` (fallback after ${esc(u.providers_tried.slice(0, -1).join(", "))})` : ""}</span><span>Time <b>${(u.latency_ms / 1000).toFixed(1)} s</b></span><span>Cost <b>${u.cost_usd == null ? "n/a" : "$" + u.cost_usd.toFixed(4)}</b></span><span>Tokens <b>${u.input_tokens} in, ${u.output_tokens} out</b></span></div>`;
+    <div class="usage"><span>Served by <b>${esc(u.provider)} / ${esc(u.model)}</b>${u.fallback_used ? ` (fallback after ${esc(down.join(", "))})` : ""}</span><span>Time <b>${(u.latency_ms / 1000).toFixed(1)} s</b></span><span>Cost <b>${u.cost_usd == null ? "n/a" : "$" + u.cost_usd.toFixed(4)}</b></span><span>Tokens <b>${u.input_tokens} in, ${u.output_tokens} out</b></span></div>`;
   linkFindings();
 }
 
@@ -371,6 +382,7 @@ async function analyze(ev) {
   } finally {
     $("run").disabled = false;
     refreshQuota();
+    refreshGateway();
   }
 }
 
@@ -386,6 +398,21 @@ async function refreshQuota() {
     if (q.remaining_today != null) parts.push(`${q.remaining_today} left today`);
     $("quota").textContent = parts.join(", ");
   } catch (e) { /* quota text is optional */ }
+}
+
+async function refreshGateway() {
+  try {
+    const chain = (await (await fetch("/health")).json()).providers.chain || [];
+    const serving = chain.find((c) => c.circuit !== "unavailable" && c.circuit !== "open");
+    const items = chain.map((c, i) => {
+      const role = i === 0 ? "primary" : "backup";
+      if (c.circuit === "unavailable") return `${i + 1}. <b>${esc(c.provider)}</b> (${role}) <span class="down">unavailable</span>`;
+      if (c.circuit === "open") return `${i + 1}. <b>${esc(c.provider)}</b> (${role}) <span class="down">failing, paused</span>`;
+      const tag = c === serving ? ` <span class="live">serving</span>` : " standby";
+      return `${i + 1}. <b>${esc(c.provider)}</b> (${role}, ${esc(c.model)})${tag}`;
+    });
+    if (items.length) $("gateway").innerHTML = `LLM gateway: ${items.join(" &rarr; ")}`;
+  } catch (e) { /* gateway line is optional */ }
 }
 
 $("sample").addEventListener("change", (e) => selectSample(+e.target.value));
@@ -406,6 +433,7 @@ $("toggle").addEventListener("click", () => {
 $("form").addEventListener("submit", analyze);
 loadSamples();
 refreshQuota();
+refreshGateway();
 </script>
 </body>
 </html>

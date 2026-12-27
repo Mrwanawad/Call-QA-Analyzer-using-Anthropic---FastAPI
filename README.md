@@ -147,7 +147,7 @@ The model provider is configuration, not code. Set `LLM_PROVIDER_CHAIN` to an or
 | Setting | Example | Effect |
 |---|---|---|
 | `LLM_PROVIDER_CHAIN` | `anthropic,nvidia` | Anthropic serves calls; NVIDIA takes over when Anthropic fails. |
-| `LLM_PROVIDER_CHAIN` | `nvidia` | NVIDIA only (the live demo). |
+| `LLM_PROVIDER_CHAIN` | `nvidia` | NVIDIA only. |
 | `LLM_PROVIDER_CHAIN` | `openai,anthropic,nvidia` | Three-deep failover. |
 | `NVIDIA_MODEL` | any id from `GET /v1/models` | Changes the NVIDIA model. |
 | `CIRCUIT_FAILURE_THRESHOLD` / `CIRCUIT_COOLDOWN_SECONDS` | `3` / `60` | How quickly a failing provider is taken out of rotation, and for how long. |
@@ -158,7 +158,9 @@ How a PM or PO switches the live demo:
 1. Vercel dashboard > project > Settings > Environment Variables: edit `LLM_PROVIDER_CHAIN` (and the key, if the provider is new).
 2. Deployments > Redeploy. Then open `/health`: `providers.chain` shows the order now in force and each circuit's state.
 
-Every analysis also says who served it: `usage.provider`, `usage.model`, `usage.providers_tried` and `usage.fallback_used`, and the UI prints "Served by ...".
+The live demo runs `LLM_PROVIDER_CHAIN=anthropic,nvidia` with no Anthropic key yet, so every call is a real failover to NVIDIA: the header shows the gateway (`anthropic unavailable -> nvidia serving`) and each verdict carries a "Gateway failover" notice. Adding `ANTHROPIC_API_KEY` in Vercel and redeploying makes Anthropic serve again, with NVIDIA as its backup.
+
+Every analysis also says who served it: `usage.provider`, `usage.model`, `usage.providers_tried`, `usage.providers_skipped` and `usage.fallback_used`, and the UI prints "Served by ...".
 
 ### How failover decides
 

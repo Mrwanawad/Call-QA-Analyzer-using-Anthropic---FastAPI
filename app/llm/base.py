@@ -47,6 +47,7 @@ class LLMCall:
     attempts: int = 1
     providers_tried: list[str] = field(default_factory=list)
     fallback_used: bool = False
+    providers_skipped: list[str] = field(default_factory=list)
 
 
 class LLMProvider(abc.ABC):

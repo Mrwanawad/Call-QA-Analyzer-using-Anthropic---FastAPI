@@ -105,9 +105,24 @@ def test_slow_primary_cannot_use_up_the_backups_time(monkeypatch):
     assert call.latency_ms < 400
 
 
-def test_chain_skips_providers_without_a_key(monkeypatch):
+def test_primary_without_a_key_is_reported_as_a_fallback(client, monkeypatch):
     analyzer.get_provider.cache_clear()
     monkeypatch.setattr(settings, "llm_provider_chain", "nvidia,fake")
+    monkeypatch.setattr(settings, "nvidia_api_key", "")
+    try:
+        usage = client.post("/analyze-call", json=call_payload()).json()["usage"]
+        assert usage["provider"] == "fake"
+        assert usage["fallback_used"] is True
+        assert usage["providers_skipped"] == ["nvidia"]
+        chain = client.get("/health").json()["providers"]["chain"]
+        assert [(c["provider"], c["circuit"]) for c in chain] == [("nvidia", "unavailable"), ("fake", "closed")]
+    finally:
+        analyzer.get_provider.cache_clear()
+
+
+def test_backup_without_a_key_is_not_a_fallback(monkeypatch):
+    analyzer.get_provider.cache_clear()
+    monkeypatch.setattr(settings, "llm_provider_chain", "fake,nvidia")
     monkeypatch.setattr(settings, "nvidia_api_key", "")
     try:
         assert analyzer.get_provider().name == "fake"

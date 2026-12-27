@@ -63,18 +63,21 @@ def get_provider() -> LLMProvider:
         return build_provider(names[0])
 
     providers: list[LLMProvider] = []
+    skipped: dict[str, str] = {}
     for name in names:
         try:
             providers.append(build_provider(name))
         except LLMNotConfigured as exc:
-            logger.warning("Skipping provider %s in LLM_PROVIDER_CHAIN: %s", name, exc)
+            logger.warning("Provider %s in LLM_PROVIDER_CHAIN is unavailable: %s", name, exc)
+            if not providers:  # only providers ahead of the first live one make this a fallback
+                skipped[name] = str(exc)
     if not providers:
         raise LLMNotConfigured(f"No provider in LLM_PROVIDER_CHAIN={settings.llm_provider_chain} has a key")
-    if len(providers) == 1:
+    if len(providers) == 1 and not skipped:
         return providers[0]
     from app.llm.fallback import FallbackProvider
 
-    return FallbackProvider(providers)
+    return FallbackProvider(providers, skipped=skipped)
 
 
 def provider_status() -> dict:
@@ -133,6 +136,7 @@ def build_response(request: CallTranscriptRequest, call: LLMCall) -> CallAnalysi
             attempts=call.attempts,
             providers_tried=call.providers_tried or [call.provider],
             fallback_used=call.fallback_used,
+            providers_skipped=call.providers_skipped,
         ),
     )
 

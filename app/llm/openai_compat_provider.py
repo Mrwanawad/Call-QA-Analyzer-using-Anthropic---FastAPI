@@ -39,12 +39,22 @@ class OpenAICompatibleProvider(LLMProvider):
         openai.InternalServerError,
     )
 
-    def __init__(self, name: str, base_url: str, api_key: str, model: str, json_mode: str = "json_schema") -> None:
+    def __init__(
+        self,
+        name: str,
+        base_url: str,
+        api_key: str,
+        model: str,
+        json_mode: str = "json_schema",
+        extra_body: dict | None = None,
+    ) -> None:
         self.name = name
         self.model = model
         # json_schema: constrained decoding to the schema. json_object: JSON mode only.
         # none: rely on the prompt (for models that reject response_format).
         self.json_mode = json_mode
+        # Host-specific request fields, e.g. NIM's chat_template_kwargs to switch reasoning off.
+        self.extra_body = extra_body or {}
         self.client = openai.AsyncOpenAI(
             base_url=base_url,
             api_key=api_key,
@@ -63,7 +73,7 @@ class OpenAICompatibleProvider(LLMProvider):
         return None
 
     async def _complete(self, system_prompt: str, user_prompt: str) -> LLMCall:
-        kwargs = {}
+        kwargs: dict = {"extra_body": self.extra_body} if self.extra_body else {}
         if (fmt := self._response_format()) is not None:
             kwargs["response_format"] = fmt
         response = await self.client.chat.completions.create(

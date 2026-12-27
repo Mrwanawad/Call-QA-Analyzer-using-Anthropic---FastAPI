@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     nvidia_model: str = ""
     # json_schema | json_object | none (how structured output is requested)
     nvidia_json_mode: str = "json_schema"
+    # on | off. Reasoning models think for minutes on NVIDIA's free tier; off answers in seconds.
+    nvidia_thinking: str = "off"
 
     # Ordered failover chain, e.g. "anthropic,nvidia". Empty = just LLM_PROVIDER.
     # Providers without a key are skipped, so one setting works in every environment.
